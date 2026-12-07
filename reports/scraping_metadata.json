@@ -1,0 +1,108 @@
+{
+  "coletado_em_utc": "2026-12-07T23:51:43Z",
+  "duracao_segundos": 303.95,
+  "user_agent": "busca-visual-moda-portfolio/1.0 (+https://github.com/tiago-kv; ethical-open-catalog)",
+  "total_itens_validos": 2026,
+  "total_lojas": 8,
+  "por_categoria": {
+    "superior": 840,
+    "inferior": 636,
+    "acessorio": 303,
+    "calcado": 247
+  },
+  "por_estilo": {
+    "smart_casual": 479,
+    "minimalista_tech": 397,
+    "esportivo": 377,
+    "estampado_resort": 342,
+    "basico_casual": 243,
+    "alfaiataria_social": 188
+  },
+  "por_genero": {
+    "masculino": 834,
+    "feminino": 719,
+    "unissex": 473
+  },
+  "por_loja": {
+    "Hering": 380,
+    "Reserva": 380,
+    "FARM Rio": 300,
+    "Olympikus": 284,
+    "Insider": 260,
+    "Zerezes": 199,
+    "Minimal Club": 145,
+    "Yuool": 78
+  },
+  "tamanho_parquet_kb": 394.75,
+  "auditoria_lojas": [
+    {
+      "loja": "Hering",
+      "dominio": "www.hering.com.br",
+      "plataforma": "vtex",
+      "estilo_base": "basico_casual",
+      "robots_permitido": true,
+      "coletados_brutos": 380
+    },
+    {
+      "loja": "Reserva",
+      "dominio": "www.usereserva.com",
+      "plataforma": "vtex",
+      "estilo_base": "smart_casual",
+      "robots_permitido": true,
+      "coletados_brutos": 380
+    },
+    {
+      "loja": "Insider",
+      "dominio": "www.insiderstore.com.br",
+      "plataforma": "shopify",
+      "estilo_base": "minimalista_tech",
+      "robots_permitido": true,
+      "coletados_brutos": 260
+    },
+    {
+      "loja": "Minimal Club",
+      "dominio": "www.minimalclub.com.br",
+      "plataforma": "shopify",
+      "estilo_base": "minimalista_tech",
+      "robots_permitido": true,
+      "coletados_brutos": 145
+    },
+    {
+      "loja": "Olympikus",
+      "dominio": "www.olympikus.com.br",
+      "plataforma": "vtex",
+      "estilo_base": "esportivo",
+      "robots_permitido": true,
+      "coletados_brutos": 284
+    },
+    {
+      "loja": "Yuool",
+      "dominio": "www.yuool.com.br",
+      "plataforma": "shopify",
+      "estilo_base": "minimalista_tech",
+      "robots_permitido": true,
+      "coletados_brutos": 78
+    },
+    {
+      "loja": "FARM Rio",
+      "dominio": "www.farmrio.com.br",
+      "plataforma": "vtex",
+      "estilo_base": "estampado_resort",
+      "robots_permitido": true,
+      "coletados_brutos": 300
+    },
+    {
+      "loja": "Animale",
+      "robots_permitido": false,
+      "coletados": 0
+    },
+    {
+      "loja": "Zerezes",
+      "dominio": "www.zerezes.com.br",
+      "plataforma": "shopify",
+      "estilo_base": "smart_casual",
+      "robots_permitido": true,
+      "coletados_brutos": 200
+    }
+  ]
+}
