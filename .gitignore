@@ -1,0 +1,42 @@
+# Ambientes virtuais e segredos (nunca versionar)
+.venv/
+venv/
+.env
+.env.*
+
+# Dados brutos e miniaturas baixadas localmente (reproduziveis via src/scrape_catalog.py)
+data/raw/*
+!data/raw/.gitkeep
+data/raw/thumbs/
+
+# Indices vetoriais FAISS completos e modelos binarios pesados (reconstruiveis via src/embeddings.py)
+data/processed/index/
+*.faiss
+*.index
+*.bin
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.pkl
+*.joblib
+*.h5
+models/
+.cache/
+
+# Imagens brutas soltas fora de reports/figures
+*.jpg
+*.jpeg
+*.webp
+
+# Python / Jupyter / Testes / OS
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+*.log
