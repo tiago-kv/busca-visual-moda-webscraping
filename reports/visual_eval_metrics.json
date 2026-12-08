@@ -1,5 +1,5 @@
 {
-  "versao": "V2_Personal_Stylist_Visual",
+  "versao": "V3_Personal_Stylist_Polyvore_Neural",
   "protocolo": {
     "n_queries_augmentadas_celular": 200,
     "n_itens_catalogo": 7026,
@@ -26,98 +26,133 @@
     },
     {
       "modo": "hybrid",
-      "recall_at_1": 0.575,
-      "recall_at_5": 0.76,
-      "mrr_at_5": 0.6417,
-      "ndcg_at_5": 0.6711,
-      "category_precision_at_5": 0.928
+      "recall_at_1": 0.66,
+      "recall_at_5": 0.805,
+      "mrr_at_5": 0.7195,
+      "ndcg_at_5": 0.7411,
+      "category_precision_at_5": 0.927
     }
   ],
   "zero_shot_categoria": {
     "acuracia_geral": 0.905,
     "matriz_confusao": {
       "superior": {
-        "superior": 48,
-        "inferior": 2,
+        "superior": 49,
+        "inferior": 1,
         "calcado": 0,
         "acessorio": 0
       },
       "inferior": {
         "superior": 5,
-        "inferior": 45,
-        "calcado": 0,
-        "acessorio": 0
-      },
-      "calcado": {
-        "superior": 1,
-        "inferior": 0,
-        "calcado": 48,
+        "inferior": 43,
+        "calcado": 1,
         "acessorio": 1
       },
-      "acessorio": {
-        "superior": 5,
+      "calcado": {
+        "superior": 0,
         "inferior": 1,
-        "calcado": 4,
-        "acessorio": 40
+        "calcado": 45,
+        "acessorio": 4
+      },
+      "acessorio": {
+        "superior": 3,
+        "inferior": 1,
+        "calcado": 2,
+        "acessorio": 44
       }
     }
   },
   "impacto_recorte_inferior": {
     "n_avaliados_inferior_br": 80,
-    "acuracia_sem_recorte_pct": 68.75,
-    "acuracia_com_recorte_focado_pct": 85.0,
+    "acuracia_sem_recorte_pct": 66.25,
+    "acuracia_com_recorte_focado_pct": 82.5,
     "ganho_pp": 16.25
   },
   "busca_composta_foto_texto": {
     "n_queries_por_diretiva": 60,
     "alpha_padrao": 0.65,
-    "ganho_medio_alinhamento_pct": 6.64,
+    "ganho_medio_alinhamento_pct": 5.59,
     "por_diretiva": [
       {
         "ajuste_texto_pt": "versão mais social",
         "ocasiao_alvo": "trabalho_esporte_fino",
-        "alinhamento_so_foto": 0.1723,
-        "alinhamento_foto_mais_texto": 0.1807,
-        "ganho_relativo_pct": 4.83
+        "alinhamento_so_foto": 0.1964,
+        "alinhamento_foto_mais_texto": 0.2045,
+        "ganho_relativo_pct": 4.14
       },
       {
         "ajuste_texto_pt": "tons escuros e neutros",
         "ocasiao_alvo": "noite_urbano",
-        "alinhamento_so_foto": 0.135,
-        "alinhamento_foto_mais_texto": 0.1497,
-        "ganho_relativo_pct": 10.88
+        "alinhamento_so_foto": 0.181,
+        "alinhamento_foto_mais_texto": 0.1987,
+        "ganho_relativo_pct": 9.77
       },
       {
         "ajuste_texto_pt": "pegada esportiva academia",
         "ocasiao_alvo": "esportivo_academia",
-        "alinhamento_so_foto": 0.1917,
-        "alinhamento_foto_mais_texto": 0.1993,
-        "ganho_relativo_pct": 4.01
+        "alinhamento_so_foto": 0.1944,
+        "alinhamento_foto_mais_texto": 0.2012,
+        "ganho_relativo_pct": 3.53
       },
       {
         "ajuste_texto_pt": "leve para verão praia",
         "ocasiao_alvo": "verao_resort",
-        "alinhamento_so_foto": 0.1232,
-        "alinhamento_foto_mais_texto": 0.1316,
-        "ganho_relativo_pct": 6.85
+        "alinhamento_so_foto": 0.1753,
+        "alinhamento_foto_mais_texto": 0.1839,
+        "ganho_relativo_pct": 4.9
       }
     ]
   },
   "manequim_4_caixas_qualidade": {
     "n_looks_avaliados": 150,
+    "used_neural_polyvore_scorer": true,
     "preenchimento_4_caixas_pct": 100.0,
     "coerencia_genero_pct": 100.0,
-    "harmonia_cromatica_media": 0.9339,
-    "coerencia_estilo_media": 0.9576,
-    "coerencia_ocasiao_media": 0.7561,
-    "diversidade_multi_acervo_pct": 28.0,
+    "harmonia_cromatica_media": 0.9351,
+    "coerencia_estilo_media": 0.9354,
+    "coerencia_ocasiao_media": 0.7591,
+    "compatibilidade_polyvore_media": 0.7984,
+    "diversidade_multi_acervo_pct": 59.33,
+    "combinacao_br_mais_hf_pct": 59.33,
     "coerencia_por_ocasiao": {
-      "casual_dia": 0.7659,
-      "trabalho_esporte_fino": 0.7425,
-      "esportivo_academia": 0.7091,
-      "noite_urbano": 0.763,
-      "verao_resort": 0.8
+      "casual_dia": 0.8007,
+      "trabalho_esporte_fino": 0.7666,
+      "esportivo_academia": 0.6934,
+      "noite_urbano": 0.7752,
+      "verao_resort": 0.7596
     }
+  },
+  "polyvore_compatibility_benchmark": {
+    "gerado_em_utc": "2026-12-08T13:12:46Z",
+    "dataset": "Polyvore Outfits (xthan/polyvore-dataset, splits oficiais disjuntos)",
+    "espaco_latente": "patrickjohncyh/fashion-clip",
+    "outfits_treino": 3500,
+    "outfits_validacao": 600,
+    "outfits_teste": 1000,
+    "itens_unicos_codificados": 14322,
+    "pares_treino": 40695,
+    "pares_teste": 7028,
+    "valid_auc_roc": 0.6928,
+    "teste_pairwise": {
+      "baseline_cosseno_clip": {
+        "auc_roc": 0.5861,
+        "average_precision": 0.588
+      },
+      "neural_polyvore_v3": {
+        "auc_roc": 0.6901,
+        "average_precision": 0.6926
+      },
+      "ganho_auc_pp": 10.39
+    },
+    "teste_fill_in_the_blank_4_opcoes": {
+      "n_questoes_fitb": 1000,
+      "aleatorio_pct": 25.0,
+      "baseline_cosseno_clip_pct": 40.4,
+      "neural_polyvore_v3_pct": 48.7,
+      "ganho_fitb_pp": 8.3
+    },
+    "tamanho_pesos_kb": 72.18,
+    "duracao_segundos": 366.87
   },
   "casos_visuais": {
     "clip_venceu_hsv": [

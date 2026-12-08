@@ -1,46 +1,44 @@
-# 🧥 Consultor de Estilo Visual — Personal Stylist Multimodal (V2)
+# 🧥 Consultor de Estilo Visual — Personal Stylist Multimodal (V3)
 
-Motor multimodal de **Recomendação de Estilo & Montagem de Looks em 4 Caixas** com **Web Scraping Ético + Expansão Hugging Face (`7.026` peças)**, **Fashion-CLIP (`ViT-B/32`)**, **FAISS**, **Busca Composta Foto + Texto**, **Recorte Interativo**, **5 Ocasiões Zero-Shot** e exportação de **Card Visual PNG** em Streamlit.
-
----
-
-## 🎯 O que o projeto entrega
-
-- **Acervo Visual Unificado (`7.026` peças local | `1.000` peças otimizadas no Cloud):**
-  - **2.026 peças reais** coletadas eticamente de **8 vitrines brasileiras** (Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club e Yuool) com respeito auditado ao `robots.txt`, *rate limiting* e `BeautifulSoup4`;
-  - **5.000 peças balanceadas** incorporadas do dataset aberto `ashraq/fashion-product-images-small` (Hugging Face Parquet público), cobrindo com folga os 4 slots (`superior: 2.340`, `inferior: 1.886`, `calcado: 1.497`, `acessorio: 1.303`) e os 3 gêneros (`masculino`, `feminino`, `unissex`).
-- **Manequim Visual Estruturado em 4 Caixas (`src/app.py`):**
-  1. **Caixa 1 (Topo — largura total):** `1. PARTE SUPERIOR`
-  2. **Caixa 2 (Meio — largura total):** `2. PARTE INFERIOR`
-  3. **Caixa 3 (Base esquerda):** `3. CALÇADO`
-  4. **Caixa 4 (Base direita):** `4. ACESSÓRIO`
-  - A foto enviada pelo usuário (com **recorte interativo de margens**) é fixada com selo **`★ Sua Peça`** na caixa detectada automaticamente via **Fashion-CLIP zero-shot**;
-  - Cada uma das outras 3 caixas traz seletor individual **`Opção 1 / Opção 2 / Opção 3`** (diversidade MMR) para trocar uma peça mantendo o restante do manequim fixo;
-  - Exibe **paleta cromática harmonizada**, justificativa **"Por que este look funciona?"** e botão **"Baixar Card do Look (PNG)"** (`src/lookbook_card.py`).
-- **Busca Multimodal Composta (*Composed Image Retrieval* — Foto + Texto):**
-  - Direcionamento opcional em português (ex.: *"versão mais social"*, *"tons escuros e neutros"*, *"pegada esportiva academia"*) traduzido e fundido no espaço vetorial Fashion-CLIP: $\vec{v} = \text{norm}(\alpha \vec{v}_{\text{img}} + (1 - \alpha)\vec{v}_{\text{txt}})$.
-- **Foco 100% em Estilo & Deploy Gratuito (`< 1,8 MB` no Git):**
-  - Sem anúncios, preços comerciais ou links de venda no protagonismo do app;
-  - Todos os dados versionados em `data/processed/` somam apenas **`1,55 MB`** (`1.583 KB`), com miniaturas base64 compactas nas peças HF do pacote Cloud para garantir **0% de imagens quebradas** no Streamlit Community Cloud / Hugging Face Spaces.
+Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** com **Web Scraping Ético + Hugging Face (`7.026` peças)**, **Fashion-CLIP (`ViT-B/32`)**, **Scorer Neural Siamês treinado no Polyvore Outfits (`72 KB`)**, **Prompt Ensembles + Negative Prompting**, **Máscara de Cor YCbCr sem Fundo/Pele**, **Recorte Arrastável (`streamlit-cropper`)**, **Trava Multi-Peça**, **Busca Foto + Texto** e **Card Visual PNG**.
 
 ---
 
-## 📊 Resultados do Benchmark Offline V2 (`7.026` peças)
+## 🎯 Principais Diferenciais (V3)
 
-| Avaliação | Métrica / Comparação | Resultado V2 |
+- **Acervo Híbrido Unificado (`7.026` peças local | `1.000` peças Cloud `< 1,8 MB`):**
+  - **2.026 peças reais** coletadas eticamente de **8 vitrines brasileiras** (Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club e Yuool) com auditoria `robots.txt` e `BeautifulSoup4`;
+  - **5.000 peças balanceadas** de `ashraq/fashion-product-images-small` (`superior: 2.340`, `inferior: 1.886`, `calcado: 1.497`, `acessorio: 1.303`).
+- **Scorer Neural de Compatibilidade treinado no Polyvore Outfits (`src/compatibility_model.py`):**
+  - Rede neural siamesa simétrica treinada nos splits oficiais disjuntos do **Polyvore Outfits** (`xthan/polyvore-dataset`) com *Type-Aware Hard Negatives*, provando empiricamente **`+10,4 p.p.` em ROC-AUC** (`69,0%` vs `58,6%`) e **`+8,3 p.p.` em Fill-in-the-Blank** (`48,7%` vs `40,4%`) sobre a similaridade cosseno do Fashion-CLIP — com apenas **`72,2 KB`** em `float16` e inferência NumPy `< 0,5 ms`.
+- **Manequim Visual Estruturado em 4 Caixas com Trava Multi-Peça (`src/app.py`):**
+  1. `1. PARTE SUPERIOR` (Topo — largura total)
+  2. `2. PARTE INFERIOR` (Meio — largura total)
+  3. `3. CALÇADO` (Base esquerda) | `4. ACESSÓRIO` (Base direita)
+  - Suporta envio de **1 ou 2 peças próprias**, **recorte arrastável com o mouse** (`streamlit-cropper`) + **Isolar peça (remover fundo)**, **🔒 Travar** qualquer caixa para **re-harmonizar apenas o restante**, troca `Opção 1 / 2 / 3`, busca **Foto + Texto**, explicação **"Por que este look funciona?"** e download de **Card PNG**.
+- **Máscara de Cor YCbCr + Prompt Ensembles com Negative Prompting:**
+  - Extração de cor dominante removendo fundo de estúdio e pele (`2.114` cores corrigidas nas `7.026` peças);
+  - 5 Ocasiões com 4 prompts positivos + 2 prompts negativos cada + zero-shot multi-crop (`Acessório` subiu de `80%` → **`88%`**) + MMR multi-acervo (**`59,3%`** dos looks combinam vitrines BR + acervo HF).
+
+---
+
+## 📊 Resultados do Benchmark Offline V3 (`7.026` peças + Polyvore Outfits)
+
+| Avaliação | Comparação / Protocolo | Resultado V3 |
 |---|---|---|
-| **Retrieval sob Foto de Celular** (`n = 200`, 7k itens) | **Fashion-CLIP** vs Baseline HSV (`Recall@1`) | **`75,5%`** vs `8,5%` (**+67,0 p.p.** / 8,9×) |
-| **Retrieval Top-5** (`n = 200`, 7k itens) | **Fashion-CLIP** vs Baseline HSV (`Recall@5` / `Cat Prec@5`) | **`89,5%` / `93,2%`** vs `15,5%` / `42,8%` |
-| **Zero-Shot de Categoria (4×4)** | Acurácia geral sem rótulos treinados | **`90,5%`** (`96%` Superior e Calçado) |
-| **Impacto do Recorte Focado (`inferior`)** (`n = 80`) | Acurácia zero-shot: Sem Recorte → Com Recorte | `68,8%` → **`85,0%` (+16,25 p.p.)** |
-| **Busca Composta (Foto + Texto PT)** (`n = 60 × 4`) | Ganho médio de alinhamento à ocasião-alvo (`α = 0,65`) | **`+6,64%`** (pico **`+10,9%`** em *"tons escuros e neutros"*) |
-| **Manequim 4 Caixas nas 5 Ocasiões** (`n = 150`) | Preenchimento / Gênero / Harmonia Cor / Estilo | **`100%` / `100%` / `93,4%` / `95,8%`** |
+| **Polyvore Pairwise Compatibility** (`7.028` pares teste) | **Scorer Neural V3 (`72 KB`)** vs Cosseno CLIP (`AUC-ROC` / `AP`) | **`69,0%` / `69,3%`** vs `58,6%` / `58,8%` (**`+10,4 p.p.`**) |
+| **Polyvore Fill-in-the-Blank** (`1.000` outfits, 4 opções) | **Scorer Neural V3** vs Cosseno CLIP (aleatório `25%`) | **`48,7%`** vs `40,4%` (**`+8,3 p.p.`**) |
+| **Retrieval sob Foto de Celular** (`n = 200`, 7k itens) | **Fashion-CLIP** vs Híbrido (YCbCr) vs HSV (`Recall@1`) | **`75,5%`** vs `66,0%` vs `8,5%` (`Cat Prec@5 = 93,2%`) |
+| **Zero-Shot Multi-Crop (4×4)** | Acurácia geral / `Superior` / `Acessório` | **`90,5%`** / **`98,0%`** / **`88,0%` (+8 p.p. vs V2)** |
+| **Impacto do Recorte Focado (`inferior`)** (`n = 80`) | Acurácia zero-shot: Sem Recorte → Com Recorte | `66,3%` → **`82,5%` (+16,25 p.p.)** |
+| **Manequim 4 Caixas V3** (`n = 150` looks, 5 ocasiões) | 4 Caixas / Gênero / Cor / Multi-Acervo BR+HF / Polyvore | **`100%` / `100%` / `93,5%` / `59,3%` (+31 p.p.) / `79,8%`** |
 
 ### Evidências Visuais (`reports/figures/`)
-- **Benchmark Retrieval & Matriz Zero-Shot 4×4:** `reports/figures/04_eval_retrieval_hsv_vs_clip.png`
-- **Recorte Focado, Busca Foto + Texto e 5 Ocasiões:** `reports/figures/05_eval_recorte_foto_texto_ocasioes.png`
-- **Análise Visual de Acertos (CLIP vs HSV) e Erros:** `reports/figures/06_eval_analise_erros_visuais.png`
-- **Cards Oficiais do Manequim em 4 Caixas (PNG):** `reports/figures/07_lookbook_complete_o_look.png`
+- `04_eval_retrieval_hsv_vs_clip.png` — Retrieval 7k + Matriz Zero-Shot Multi-Crop 4×4
+- `05_eval_recorte_foto_texto_ocasioes.png` — Recorte Focado, Busca Foto + Texto e 5 Ocasiões V3
+- `06_eval_analise_erros_visuais.png` — Acertos (CLIP vs HSV) e Diagnóstico de Erros Top-1
+- `07_lookbook_complete_o_look.png` — Cards Oficiais V3 do Manequim em 4 Caixas (PNG)
+- `08_eval_polyvore_neural_compatibility.png` — Benchmark Polyvore Outfits (AUC-ROC, AP e FITB)
 
 ---
 
@@ -49,22 +47,24 @@ Motor multimodal de **Recomendação de Estilo & Montagem de Looks em 4 Caixas**
 ```text
 busca-visual-moda-webscraping/
 ├── src/
-│   ├── config.py             # Caminhos portáteis, taxonomia 4 Caixas, 5 Ocasiões e glossário PT->EN
-│   ├── scrape_catalog.py     # Web scraping ético (robots.txt, rate limit, retry, BeautifulSoup4)
-│   ├── expand_catalog.py     # Conector Hugging Face (5.000 peças balanceadas -> 7.026 unificadas)
-│   ├── embeddings.py         # Fashion-CLIP incremental, composição Foto+Texto, FAISS e pacote Cloud
-│   ├── recommender.py        # Personal Stylist V2 (ocasiões, gênero, 4 harmonias, MMR, explicação)
-│   ├── lookbook_card.py      # Recorte de margens, loader resiliente e gerador de Card PNG 4 Caixas
-│   ├── evaluate.py           # Benchmark offline V2 (7k itens, crop, Foto+Texto e 5 ocasiões)
-│   └── app.py                # App interativo Streamlit (Manequim em 4 Caixas + Download PNG)
+│   ├── config.py                # Caminhos portáteis, 4 Caixas, Prompt Ensembles + Negative Prompts
+│   ├── color_mask.py            # Máscara de cor sem fundo/pele (YCbCr) + isolamento de peça
+│   ├── scrape_catalog.py        # Web scraping ético (robots.txt, rate limit, BeautifulSoup4)
+│   ├── expand_catalog.py        # Conector Hugging Face (5.000 peças -> 7.026 unificadas)
+│   ├── embeddings.py            # Fashion-CLIP incremental, multi-crop zero-shot, Foto+Texto, Cloud
+│   ├── compatibility_model.py   # Scorer Neural Siamês Polyvore Outfits (treino PyTorch + inferência NumPy)
+│   ├── recommender.py           # Motor V3 (Polyvore Neural, trava multi-peça, Negative Prompt, MMR)
+│   ├── lookbook_card.py         # Recorte de margens, loader resiliente e Card PNG 4 Caixas
+│   ├── evaluate.py              # Benchmark offline V3 completo
+│   └── app.py                   # App Streamlit V3 (crop arrastável, trava multi-peça, 4 Caixas, PNG)
 ├── notebooks/
-│   ├── 01_eda.ipynb          # EDA do catálogo real brasileiro coletado via web scraping
-│   └── 02_model.ipynb        # Avaliação V2 (7.026 peças) + geração das Figuras 04–07
-├── data/processed/           # Versionado (< 1,8 MB): catalogo_moda + catalogo_cloud + demo_embeddings_f16
-├── reports/                  # Metadados de coleta/expansão, métricas JSON e figuras 01–07
-├── tests/test_pipeline.py    # Testes automatizados (5/5 PASS)
-├── DECISOES.md               # Decisões técnicas, achados empíricos e Roadmap de Evolução Futura
-└── RELATORIO_ENTREGA.md      # Relatório final consolidado da entrega V2
+│   ├── 01_eda.ipynb             # EDA do catálogo brasileiro raspado
+│   └── 02_model.ipynb           # Avaliação V3 (7.026 peças + Polyvore) e Figuras 04–08
+├── data/processed/              # Versionado (1,62 MB < 1,8 MB): moda + cloud + f16 + polyvore_scorer
+├── reports/                     # Metadados, métricas JSON (eval + polyvore) e figuras 01–08
+├── tests/test_pipeline.py       # Testes automatizados (5/5 PASS)
+├── DECISOES.md                  # Decisões técnicas, evidências V3 e Roadmap de Produção
+└── RELATORIO_ENTREGA.md         # Relatório final consolidado V3
 ```
 
 ---
@@ -72,21 +72,20 @@ busca-visual-moda-webscraping/
 ## 🚀 Como Executar Localmente
 
 ```powershell
-# 1. Crie e ative o ambiente virtual isolado (Python 3.11)
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# 2. (Opcional) Reconstruir catálogo expandido (7.026 peças) + índice FAISS local
-python -m src.expand_catalog
-python -m src.embeddings
-
-# 3. Rodar o Consultor de Estilo Visual (funciona imediato com o pacote Cloud ou base completa 7k)
+# Rodar o Consultor de Estilo Visual V3 (funciona imediato no pacote Cloud 1k ou local 7k)
 streamlit run src/app.py
 
-# 4. Rodar avaliação offline V2 e testes automatizados
+# (Opcional) Reconstruir catálogo 7k, indexar, treinar Polyvore Scorer e avaliar
+python -m src.expand_catalog
+python -m src.color_mask
+python -m src.embeddings
+python -m src.compatibility_model
 python -m src.evaluate
 pytest -v
 ```
 
-> **Deploy gratuito (Streamlit Community Cloud / Hugging Face Spaces):** aponte o entrypoint para `src/app.py`. O app inicia em menos de 10 segundos usando o pacote balanceado de `1.000` peças (`1,55 MB` no Git) com 0% de imagens quebradas. Consulte [DECISOES.md](DECISOES.md) para detalhes de arquitetura e o **Roadmap de Evolução Futura**.
+> **Deploy gratuito (Streamlit Community Cloud / Hugging Face Spaces):** aponte o entrypoint para `src/app.py`. Todos os dados versionados em `data/processed/` somam apenas **`1,62 MB` (< `1,8 MB`)** com boot rápido (< 10s) e 0% de imagens quebradas.

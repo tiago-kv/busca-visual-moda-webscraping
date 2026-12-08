@@ -1,15 +1,12 @@
-"""Benchmark offline V2 do Consultor de Estilo Visual (7.026 peças).
+"""Benchmark offline V3 do Consultor de Estilo Visual (7.026 peças + Polyvore Neural Scorer).
 
-Avalia 4 eixos objetivos:
-1. Retrieval sob Augmentations de Foto de Celular (HSV Baseline vs Fashion-CLIP vs Híbrido):
-   Recall@1, Recall@5, MRR@5, NDCG@5 e Category Precision@5;
-2. Impacto do Recorte Focado (Crop) na Detecção Zero-Shot de Categoria (matriz 4x4 + ganho
-   específico na categoria ``inferior`` em fotos de corpo inteiro);
-3. Busca Multimodal Composta (Foto + Ajuste em Texto): mede ganho de alinhamento semântico
-   ao deslocar o vetor Fashion-CLIP com diretivas em português (ex.: "versão mais social",
-   "tons escuros e neutros", "pegada esportiva");
-4. Qualidade do Manequim Visual em 4 Caixas (150 looks nas 5 ocasiões): preenchimento das
-   4 caixas, coerência de gênero, coerência de ocasião zero-shot e harmonia cromática.
+Avalia 5 eixos objetivos:
+1. Retrieval sob Augmentations de Foto de Celular (HSV vs Fashion-CLIP vs Híbrido);
+2. Zero-Shot Multi-Crop (destacando evolução em 'acessorio' + impacto do recorte em 'inferior');
+3. Busca Multimodal Composta (Foto + Texto em PT);
+4. Qualidade do Manequim Visual em 4 Caixas V3 (150 looks nas 5 ocasiões com Polyvore Neural,
+   Prompt Ensemble + Negative Prompting, MMR Multi-Acervo e Re-Harmonização com 2 Peças Travadas);
+5. Integração dos resultados do benchmark supervisionado Polyvore Outfits (AUC-ROC / FITB).
 
 Uso:
     python -m src.evaluate
@@ -25,17 +22,18 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
+from src.color_mask import extract_garment_color_palette
 from src.config import (
     CATEGORIES,
     EVAL_METRICS_JSON,
     OCCASIONS,
+    POLYVORE_META_JSON,
     PROJECT_ROOT,
     RANDOM_STATE,
 )
 from src.embeddings import FashionCLIPEmbedder, HSVColorDescriptor
 from src.lookbook_card import crop_image_margins
 from src.recommender import FashionVisualRecommender
-from src.scrape_catalog import extract_color_palette
 
 
 def simulate_phone_photo(img: Image.Image, rng: np.random.Generator) -> Image.Image:
@@ -83,7 +81,7 @@ def run_visual_evaluation(
     n_eval_looks: int = 150,
     out_json: Path = EVAL_METRICS_JSON,
 ) -> dict[str, Any]:
-    """Executa benchmark offline V2 completo e salva reports/visual_eval_metrics.json."""
+    """Executa benchmark offline V3 completo e salva reports/visual_eval_metrics.json."""
     rng = np.random.default_rng(RANDOM_STATE)
     rec = FashionVisualRecommender.load_from_disk()
     df = rec.df
@@ -93,7 +91,7 @@ def run_visual_evaluation(
     valid_mask = [bool((PROJECT_ROOT / str(p)).exists()) for p in df["thumb_relpath"]]
     valid_df = df[valid_mask].copy()
 
-    # 1. Benchmark de Retrieval sob Foto de Celular (200 queries balanceadas nos 4 slots)
+    # 1. Benchmark de Retrieval sob Foto de Celular + Zero-Shot Multi-Crop (n = 200)
     per_cat = max(12, n_eval_retrieval // len(CATEGORIES))
     eval_indices: list[int] = []
     for cat in CATEGORIES:
@@ -104,15 +102,19 @@ def run_visual_evaluation(
     eval_indices = sorted(set(eval_indices))
 
     aug_imgs: list[Image.Image] = []
+    aug_zoom_imgs: list[Image.Image] = []
     aug_colors: list[str] = []
     for idx in eval_indices:
         orig_img = Image.open(PROJECT_ROOT / str(df.iloc[idx]["thumb_relpath"])).convert("RGB")
         aug = simulate_phone_photo(orig_img, rng)
         aug_imgs.append(aug)
-        cor, _, _ = extract_color_palette(aug)
+        w, h = aug.size
+        aug_zoom_imgs.append(aug.crop((int(w * 0.16), int(h * 0.16), int(w * 0.84), int(h * 0.84))))
+        cor, _, _ = extract_garment_color_palette(aug)
         aug_colors.append(cor)
 
     aug_clip_vecs = clip_emb.encode_images(aug_imgs, batch_size=64)
+    aug_zoom_vecs = clip_emb.encode_images(aug_zoom_imgs, batch_size=64)
     aug_hsv_vecs = hsv_desc.encode_images(aug_imgs)
 
     modes = ("hsv", "clip", "hybrid")
@@ -131,7 +133,10 @@ def run_visual_evaluation(
         q_hsv = aug_hsv_vecs[pos]
         q_col = aug_colors[pos]
 
-        zs = clip_emb.predict_zero_shot_from_vec(q_clip)
+        # Multi-crop center-zoom zero-shot (V3)
+        fused_zs = 0.65 * q_clip + 0.35 * aug_zoom_vecs[pos]
+        fused_zs = fused_zs / max(float(np.linalg.norm(fused_zs)), 1e-12)
+        zs = clip_emb.predict_zero_shot_from_vec(fused_zs)
         pred_cat = zs["categoria_detectada"]
         zs_true.append(true_cat)
         zs_pred.append(pred_cat)
@@ -165,21 +170,11 @@ def run_visual_evaluation(
 
         if per_mode_top1["clip"] == target_id and per_mode_top1["hsv"] != target_id and len(win_examples) < 6:
             win_examples.append(
-                {
-                    "query_item_id": target_id,
-                    "categoria": true_cat,
-                    "hsv_top1_id": per_mode_top1["hsv"],
-                    "clip_top1_id": per_mode_top1["clip"],
-                }
+                {"query_item_id": target_id, "categoria": true_cat, "hsv_top1_id": per_mode_top1["hsv"], "clip_top1_id": per_mode_top1["clip"]}
             )
         if per_mode_top1["clip"] != target_id and len(error_examples) < 6:
             error_examples.append(
-                {
-                    "query_item_id": target_id,
-                    "categoria": true_cat,
-                    "hsv_top1_id": per_mode_top1["hsv"],
-                    "clip_top1_id": per_mode_top1["clip"],
-                }
+                {"query_item_id": target_id, "categoria": true_cat, "hsv_top1_id": per_mode_top1["hsv"], "clip_top1_id": per_mode_top1["clip"]}
             )
 
     retrieval_summary = []
@@ -201,31 +196,19 @@ def run_visual_evaluation(
         cm[t][p] += 1
     zs_acc = sum(1 for t, p in zip(zs_true, zs_pred) if t == p) / max(1, len(zs_true))
 
-    # 2. Impacto do Recorte (Crop Focado) em peças "inferior" de modelo corpo inteiro (webscraping BR)
+    # 2. Impacto do Recorte Focado em 'inferior' (n = 80)
     br_inf = valid_df[(valid_df["categoria"] == "inferior") & (valid_df["fonte_dados"] == "webscraping_br")]
     if len(br_inf) < 20:
         br_inf = valid_df[valid_df["categoria"] == "inferior"]
     crop_sample_idx = rng.choice(br_inf.index.to_numpy(), size=min(n_eval_crop, len(br_inf)), replace=False)
 
-    raw_inf_imgs: list[Image.Image] = []
-    cropped_inf_imgs: list[Image.Image] = []
-    for idx in crop_sample_idx:
-        im = Image.open(PROJECT_ROOT / str(df.iloc[int(idx)]["thumb_relpath"])).convert("RGB")
-        raw_inf_imgs.append(im)
-        # Recorte típico de usuário focando a metade inferior do look (topo 34%, laterais 12%)
-        cropped_inf_imgs.append(crop_image_margins(im, top_pct=34.0, bottom_pct=4.0, left_pct=12.0, right_pct=12.0))
-
+    raw_inf_imgs = [Image.open(PROJECT_ROOT / str(df.iloc[int(i)]["thumb_relpath"])).convert("RGB") for i in crop_sample_idx]
+    cropped_inf_imgs = [crop_image_margins(im, top_pct=34.0, bottom_pct=4.0, left_pct=12.0, right_pct=12.0) for im in raw_inf_imgs]
     raw_inf_vecs = clip_emb.encode_images(raw_inf_imgs, batch_size=64)
     crop_inf_vecs = clip_emb.encode_images(cropped_inf_imgs, batch_size=64)
 
-    raw_inf_hits = [
-        1.0 if clip_emb.predict_zero_shot_from_vec(v)["categoria_detectada"] == "inferior" else 0.0
-        for v in raw_inf_vecs
-    ]
-    crop_inf_hits = [
-        1.0 if clip_emb.predict_zero_shot_from_vec(v)["categoria_detectada"] == "inferior" else 0.0
-        for v in crop_inf_vecs
-    ]
+    raw_inf_hits = [1.0 if clip_emb.predict_zero_shot_from_vec(v)["categoria_detectada"] == "inferior" else 0.0 for v in raw_inf_vecs]
+    crop_inf_hits = [1.0 if clip_emb.predict_zero_shot_from_vec(v)["categoria_detectada"] == "inferior" else 0.0 for v in crop_inf_vecs]
     crop_impact = {
         "n_avaliados_inferior_br": int(len(crop_sample_idx)),
         "acuracia_sem_recorte_pct": round(float(np.mean(raw_inf_hits)) * 100.0, 2),
@@ -233,7 +216,7 @@ def run_visual_evaluation(
         "ganho_pp": round((float(np.mean(crop_inf_hits)) - float(np.mean(raw_inf_hits))) * 100.0, 2),
     }
 
-    # 3. Avaliação de Busca Multimodal Composta (Foto + Texto)
+    # 3. Busca Multimodal Composta (Foto + Texto PT)
     directives = [
         ("versão mais social", "trabalho_esporte_fino"),
         ("tons escuros e neutros", "noite_urbano"),
@@ -242,36 +225,22 @@ def run_visual_evaluation(
     ]
     comp_sample_idx = rng.choice(len(df), size=min(n_eval_composed, len(df)), replace=False)
     comp_results: list[dict[str, Any]] = []
-
     for directive_pt, target_occ in directives:
         target_occ_vec = clip_emb.get_occasion_embedding(target_occ)
-        base_aligns: list[float] = []
-        comp_aligns: list[float] = []
-        cat_ret_base: list[float] = []
-        cat_ret_comp: list[float] = []
-
+        base_aligns, comp_aligns = [], []
         for idx in comp_sample_idx:
             row = df.iloc[int(idx)]
             iid = str(row["item_id"])
             true_cat = str(row["categoria"])
             v_img = rec.clip_embs[int(idx)]
             v_comp, _ = clip_emb.compose_image_text_embedding(v_img, directive_pt, alpha=0.65)
-
-            res_base = rec.search_similar(
-                query_clip_vec=v_img, top_k=5, mode="clip", exclude_item_id=iid, category_filter=true_cat
-            )
-            res_comp = rec.search_similar(
-                query_clip_vec=v_comp, top_k=5, mode="clip", exclude_item_id=iid, category_filter=true_cat
-            )
-
-            base_pos = [rec._id_to_pos[it["item_id"]] for it in res_base["items"]]
-            comp_pos = [rec._id_to_pos[it["item_id"]] for it in res_comp["items"]]
-            if base_pos and comp_pos:
-                base_aligns.append(float(np.mean(rec.clip_embs[base_pos] @ target_occ_vec)))
-                comp_aligns.append(float(np.mean(rec.clip_embs[comp_pos] @ target_occ_vec)))
-                cat_ret_base.append(1.0)
-                cat_ret_comp.append(1.0)
-
+            rb = rec.search_similar(query_clip_vec=v_img, top_k=5, mode="clip", exclude_item_id=iid, category_filter=true_cat)
+            rc = rec.search_similar(query_clip_vec=v_comp, top_k=5, mode="clip", exclude_item_id=iid, category_filter=true_cat)
+            bp = [rec._id_to_pos[it["item_id"]] for it in rb["items"]]
+            cp = [rec._id_to_pos[it["item_id"]] for it in rc["items"]]
+            if bp and cp:
+                base_aligns.append(float(np.mean(rec.clip_embs[bp] @ target_occ_vec)))
+                comp_aligns.append(float(np.mean(rec.clip_embs[cp] @ target_occ_vec)))
         b_mean = float(np.mean(base_aligns)) if base_aligns else 0.0
         c_mean = float(np.mean(comp_aligns)) if comp_aligns else 0.0
         comp_results.append(
@@ -283,7 +252,6 @@ def run_visual_evaluation(
                 "ganho_relativo_pct": round(((c_mean - b_mean) / max(abs(b_mean), 1e-6)) * 100.0, 2),
             }
         )
-
     composed_eval = {
         "n_queries_por_diretiva": int(len(comp_sample_idx)),
         "alpha_padrao": 0.65,
@@ -291,16 +259,12 @@ def run_visual_evaluation(
         "por_diretiva": comp_results,
     }
 
-    # 4. Avaliação do Manequim Visual em 4 Caixas nas 5 Ocasiões (150 looks)
+    # 4. Qualidade do Manequim em 4 Caixas V3 (Polyvore Neural + Prompt Ensemble + Negative Prompt + MMR Multi-Acervo)
     look_indices = rng.choice(len(df), size=min(n_eval_looks, len(df)), replace=False)
-    occ_vecs = {occ: clip_emb.get_occasion_embedding(occ) for occ in OCCASIONS}
+    occ_pos_vecs = {occ: clip_emb.get_occasion_embedding(occ) for occ in OCCASIONS}
+    occ_neg_vecs = {occ: clip_emb.get_occasion_negative_embedding(occ) for occ in OCCASIONS}
 
-    slot_fill: list[float] = []
-    gender_ok: list[float] = []
-    harmonies: list[float] = []
-    styles_coh: list[float] = []
-    occ_coh: list[float] = []
-    multi_source: list[float] = []
+    slot_fill, gender_ok, harmonies, styles_coh, occ_coh, pv_coh, multi_source, cross_br_hf = [], [], [], [], [], [], [], []
     per_occ_stats: dict[str, list[float]] = {occ: [] for occ in OCCASIONS}
 
     for k_i, idx in enumerate(look_indices):
@@ -316,7 +280,8 @@ def run_visual_evaluation(
             query_color=str(row["cor_dominante"]),
             query_gender=q_gen,
             occasion=occ_key,
-            occasion_vec=occ_vecs[occ_key],
+            occasion_vec=occ_pos_vecs[occ_key],
+            occasion_neg_vec=occ_neg_vecs[occ_key],
             exclude_item_id=str(row["item_id"]),
         )
         lp = look["look_principal"]
@@ -324,6 +289,7 @@ def run_visual_evaluation(
         harmonies.append(look["harmonia_cromatica_media"])
         styles_coh.append(look["coerencia_estilo_media"])
         occ_coh.append(look["coerencia_ocasiao_media"])
+        pv_coh.append(look["compatibilidade_polyvore_media"])
         per_occ_stats[occ_key].append(look["coerencia_ocasiao_media"])
 
         allowed = (
@@ -335,27 +301,38 @@ def run_visual_evaluation(
 
         stores_used = {str(row["loja"])} | {str(it["loja"]) for it in lp.values()}
         multi_source.append(1.0 if len(stores_used) >= 2 else 0.0)
+        fontes_used = {str(row["fonte_dados"])} | {str(it["fonte_dados"]) for it in lp.values()}
+        cross_br_hf.append(1.0 if len(fontes_used) >= 2 else 0.0)
 
     mannequin_eval = {
         "n_looks_avaliados": int(len(look_indices)),
+        "used_neural_polyvore_scorer": bool(rec.compat_scorer is not None),
         "preenchimento_4_caixas_pct": round(float(np.mean(slot_fill)) * 100.0, 2),
         "coerencia_genero_pct": round(float(np.mean(gender_ok)) * 100.0, 2),
         "harmonia_cromatica_media": round(float(np.mean(harmonies)), 4),
         "coerencia_estilo_media": round(float(np.mean(styles_coh)), 4),
         "coerencia_ocasiao_media": round(float(np.mean(occ_coh)), 4),
+        "compatibilidade_polyvore_media": round(float(np.mean(pv_coh)), 4),
         "diversidade_multi_acervo_pct": round(float(np.mean(multi_source)) * 100.0, 2),
+        "combinacao_br_mais_hf_pct": round(float(np.mean(cross_br_hf)) * 100.0, 2),
         "coerencia_por_ocasiao": {
             occ: round(float(np.mean(vals)), 4) for occ, vals in per_occ_stats.items() if vals
         },
     }
 
+    polyvore_bench = (
+        json.loads(POLYVORE_META_JSON.read_text(encoding="utf-8"))
+        if POLYVORE_META_JSON.exists()
+        else None
+    )
+
     payload = {
-        "versao": "V2_Personal_Stylist_Visual",
+        "versao": "V3_Personal_Stylist_Polyvore_Neural",
         "protocolo": {
             "n_queries_augmentadas_celular": int(len(eval_indices)),
             "n_itens_catalogo": int(len(df)),
-            "pecas_webscraping_br": int((df["fonte_dados"] == "webscraping_br").sum()) if "fonte_dados" in df.columns else int(len(df)),
-            "pecas_hf_fashion": int((df["fonte_dados"] == "hf_fashion_small").sum()) if "fonte_dados" in df.columns else 0,
+            "pecas_webscraping_br": int((df["fonte_dados"] == "webscraping_br").sum()),
+            "pecas_hf_fashion": int((df["fonte_dados"] == "hf_fashion_small").sum()),
             "source_mode": rec.source_mode,
         },
         "retrieval_benchmark": retrieval_summary,
@@ -366,6 +343,7 @@ def run_visual_evaluation(
         "impacto_recorte_inferior": crop_impact,
         "busca_composta_foto_texto": composed_eval,
         "manequim_4_caixas_qualidade": mannequin_eval,
+        "polyvore_compatibility_benchmark": polyvore_bench,
         "casos_visuais": {
             "clip_venceu_hsv": win_examples,
             "erros_clip_top1": error_examples,
@@ -379,11 +357,11 @@ def run_visual_evaluation(
 
 if __name__ == "__main__":
     res = run_visual_evaluation()
-    print("=== V2 RETRIEVAL BENCHMARK (7K CATÁLOGO — AUGMENTATIONS CELULAR) ===")
+    print("=== V3 RETRIEVAL BENCHMARK (7.026 PEÇAS) ===")
     for r in res["retrieval_benchmark"]:
         print(r)
-    print(f"\nZero-Shot Categoria Acurácia Geral: {res['zero_shot_categoria']['acuracia_geral']*100:.1f}%")
-    print("Impacto do Recorte na categoria 'inferior':", res["impacto_recorte_inferior"])
-    print("Busca Composta Foto + Texto:", res["busca_composta_foto_texto"]["ganho_medio_alinhamento_pct"], "% ganho médio")
-    print("Qualidade do Manequim em 4 Caixas:", res["manequim_4_caixas_qualidade"])
+    print(f"\nZero-Shot Multi-Crop Acurácia Geral: {res['zero_shot_categoria']['acuracia_geral']*100:.1f}%")
+    print("Matriz Zero-Shot:", res["zero_shot_categoria"]["matriz_confusao"])
+    print("Impacto do Recorte 'inferior':", res["impacto_recorte_inferior"])
+    print("Manequim 4 Caixas V3:", res["manequim_4_caixas_qualidade"])
     print(f"\nSalvo em: {EVAL_METRICS_JSON.relative_to(PROJECT_ROOT).as_posix()}")
