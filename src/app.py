@@ -230,14 +230,15 @@ def _render_slot_card(
             st.info("Nenhuma peça encontrada nesta caixa para os filtros atuais.")
             return {}, False
 
-        opt_labels = [f"Opção {i}" for i in range(1, len(alternatives) + 1)]
-        hdr_l, hdr_m, hdr_r = st.columns([1.3, 1.3, 0.8], vertical_alignment="center")
+        opt_labels = [f"{i}" for i in range(1, len(alternatives) + 1)]
+        hdr_l, hdr_m, hdr_r = st.columns([1.25, 1.55, 0.75], vertical_alignment="center")
         with hdr_l:
             st.markdown(f"**{slot_title}**")
         with hdr_m:
             chosen_lbl = st.radio(
                 f"Trocar {slot_title}",
                 options=opt_labels,
+                format_func=lambda x: f"Op. {x}",
                 horizontal=True,
                 label_visibility="collapsed",
                 key=f"mannequin_opt_{slot_key}",
@@ -304,9 +305,13 @@ def main() -> None:
 
     if "locked_catalog_slots" not in st.session_state:
         st.session_state["locked_catalog_slots"] = {}
+    if "seen_option_ids" not in st.session_state:
+        st.session_state["seen_option_ids"] = set()
+    if "option_batch_num" not in st.session_state:
+        st.session_state["option_batch_num"] = 1
 
     with st.sidebar:
-        st.header("🎨 Direção de Estilo V4 HD")
+        st.header("🎨 Direção de Estilo V4.1 HD")
         st.caption(
             f"**Vitrine 100% HD:** `{len(df):,}` peças (`{rec.source_mode}`)\n\n"
             f"• **{n_brands_br} marcas BR HD:** **{n_br:,}** peças\n"
@@ -329,6 +334,14 @@ def main() -> None:
             format_func=lambda g: {"unissex": "Todos / Unissex", "masculino": "Masculino", "feminino": "Feminino"}[g],
             index=0,
         )
+
+        diversity_mode = st.select_slider(
+            "Variedade entre as 5 opções",
+            options=["Foco no Estilo", "Equilibrada (MMR)", "Máxima Variedade"],
+            value="Equilibrada (MMR)",
+            help="Controla o quão diferentes em modelagem, cor e marca serão as Opções 1 a 5 de cada caixa.",
+        )
+        lambda_mmr_val = {"Foco no Estilo": 0.72, "Equilibrada (MMR)": 0.58, "Máxima Variedade": 0.45}[diversity_mode]
 
         text_adjustment = st.text_input(
             "✨ Ajuste em Texto (Foto + Texto)",
@@ -383,6 +396,8 @@ def main() -> None:
                     if st.button(d_item["_demo_label"], key=f"demo_v3_{idx_d}", use_container_width=True):
                         st.session_state["selected_demo_v3"] = d_item
                         st.session_state["locked_catalog_slots"] = {}
+                        st.session_state["seen_option_ids"] = set()
+                        st.session_state["option_batch_num"] = 1
 
             raw_img: Image.Image | None = None
             query_source_title = "Peça enviada por você"
@@ -508,8 +523,10 @@ def main() -> None:
                     composed_query_vec=composed_vec,
                     text_adjustment=text_adjustment,
                     locked_pieces=locked_pieces_input,
-                    n_alternatives=3,
+                    n_alternatives=5,
+                    lambda_mmr=lambda_mmr_val,
                     exclude_item_id=exclude_id,
+                    exclude_item_ids=st.session_state["seen_option_ids"],
                 )
 
             st.markdown("**Diagnóstico Visual (Multi-Crop + Máscara de Cor)**")
@@ -522,17 +539,36 @@ def main() -> None:
                 st.caption(f"🔎 Vetor composto (α={alpha_img:.2f}): `{translated_prompt}`")
 
         with col_mannequin:
-            hdr_m1, hdr_m2 = st.columns([2.2, 1.0], vertical_alignment="center")
+            hdr_m1, hdr_m2, hdr_m3 = st.columns([1.85, 1.05, 0.90], vertical_alignment="center")
             with hdr_m1:
                 st.subheader("2. Manequim Visual Estruturado (4 Caixas)")
             with hdr_m2:
+                if st.button(
+                    f"🔄 Ver outras opções (Lote {st.session_state['option_batch_num']})",
+                    use_container_width=True,
+                    help="Carrega 5 novas opções inéditas por caixa destravada sem repetir as peças atuais.",
+                ):
+                    current_ids = {
+                        str(it["item_id"])
+                        for lst in look_res["alternativas_por_categoria"].values()
+                        for it in lst
+                    }
+                    st.session_state["seen_option_ids"] = set(st.session_state["seen_option_ids"]) | current_ids
+                    st.session_state["option_batch_num"] += 1
+                    st.rerun()
+            with hdr_m3:
                 if st.session_state["locked_catalog_slots"]:
-                    if st.button("🔓 Destravar caixas", use_container_width=True):
+                    if st.button("🔓 Destravar", use_container_width=True):
                         st.session_state["locked_catalog_slots"] = {}
+                        st.rerun()
+                elif st.session_state["option_batch_num"] > 1:
+                    if st.button("↩️ 1º Lote", use_container_width=True):
+                        st.session_state["seen_option_ids"] = set()
+                        st.session_state["option_batch_num"] = 1
                         st.rerun()
 
             st.caption(
-                f"Ocasião: **{OCCASION_LABELS_PT[occasion]}** • Marque **🔒 Travar** em qualquer peça que você amou e clique em **Re-harmonizar** para recalcular apenas o restante do look."
+                f"Ocasião: **{OCCASION_LABELS_PT[occasion]}** • Escolha entre **5 opções diversas** (`Op. 1`–`Op. 5`) em cada caixa, clique em **🔄 Ver outras opções** para novos estilos ou marque **🔒 Travar**."
             )
 
             user_meta = {
