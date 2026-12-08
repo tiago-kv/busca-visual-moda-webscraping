@@ -356,7 +356,7 @@ def _select_balanced_cloud_indices(
     scraped_target: int = DEMO_CLOUD_SCRAPED_ITEMS,
     hf_target: int = DEMO_CLOUD_HF_ITEMS,
 ) -> np.ndarray:
-    """Seleciona 1.000 peças balanceadas (800 BR com URL HTTPS + 200 HF nos 4 slots)."""
+    """Seleciona 1.000 peças 100% HD balanceadas entre TODAS as 18 marcas BR (URL HTTPS HD, zero base64 borrado)."""
     total_target = scraped_target + hf_target
     if len(df) <= total_target:
         return np.arange(len(df), dtype=np.int64)
@@ -364,10 +364,12 @@ def _select_balanced_cloud_indices(
     rng = np.random.default_rng(RANDOM_STATE)
     chosen: list[int] = []
 
-    has_fonte = "fonte_dados" in df.columns
-    if has_fonte and (df["fonte_dados"] == "hf_fashion_small").any():
-        # 1) 800 peças brasileiras balanceadas por (categoria, loja)
-        br_df = df[df["fonte_dados"] == "webscraping_br"]
+    # Prioriza peças display_eligible com URL HTTPS pública em alta resolução (18 marcas BR)
+    elig = df["display_eligible"].astype(bool) if "display_eligible" in df.columns else pd.Series(True, index=df.index)
+    has_url = df["url_imagem"].astype(str).str.startswith("http")
+    br_df = df[elig & has_url]
+
+    if len(br_df) > 0 and scraped_target > 0:
         br_chosen: list[int] = []
         per_cat_br = max(1, scraped_target // len(CATEGORIES))
         for cat in CATEGORIES:
@@ -393,43 +395,17 @@ def _select_balanced_cloud_indices(
                 br_chosen.extend(rng.choice(rem_br, size=min(len(rem_br), scraped_target - len(br_chosen)), replace=False).tolist())
         chosen.extend(br_chosen[:scraped_target])
 
-        # 2) 200 peças HF balanceadas por (categoria, genero_alvo) — 50 por slot
-        hf_df = df[df["fonte_dados"] == "hf_fashion_small"]
-        hf_chosen: list[int] = []
-        per_cat_hf = max(1, hf_target // len(CATEGORIES))
-        for cat in CATEGORIES:
-            sub_cat = hf_df[hf_df["categoria"] == cat]
-            if len(sub_cat) == 0:
-                continue
-            groups = list(sub_cat.groupby("genero_alvo").indices.items())
-            share = max(1, per_cat_hf // max(1, len(groups)))
-            cat_picked = []
-            for _, rel_idx in sorted(groups, key=lambda x: x[0]):
-                abs_idx = sub_cat.index.to_numpy()[rel_idx]
-                take = min(len(abs_idx), share)
-                cat_picked.extend(rng.choice(abs_idx, size=take, replace=False).tolist())
-            if len(cat_picked) < per_cat_hf:
-                rem = np.setdiff1d(sub_cat.index.to_numpy(), np.asarray(cat_picked, dtype=np.int64))
-                if len(rem) > 0:
-                    cat_picked.extend(rng.choice(rem, size=min(len(rem), per_cat_hf - len(cat_picked)), replace=False).tolist())
-            hf_chosen.extend(cat_picked[:per_cat_hf])
+    if hf_target > 0 and len(chosen) < total_target:
+        hf_df = df[elig & (~has_url)]
+        if len(hf_df) > 0:
+            rem_need = total_target - len(chosen)
+            take = min(len(hf_df), rem_need)
+            chosen.extend(rng.choice(hf_df.index.to_numpy(), size=take, replace=False).tolist())
 
-        if len(hf_chosen) < hf_target:
-            rem_hf = np.setdiff1d(hf_df.index.to_numpy(), np.asarray(hf_chosen, dtype=np.int64))
-            if len(rem_hf) > 0:
-                hf_chosen.extend(rng.choice(rem_hf, size=min(len(rem_hf), hf_target - len(hf_chosen)), replace=False).tolist())
-        chosen.extend(hf_chosen[:hf_target])
-    else:
-        groups = list(df.groupby(["loja", "categoria"]).indices.items())
-        base_share = max(1, total_target // max(1, len(groups)))
-        for _, idx_arr in sorted(groups, key=lambda x: x[0]):
-            arr = np.asarray(idx_arr, dtype=np.int64)
-            take = min(len(arr), base_share)
-            chosen.extend(rng.choice(arr, size=take, replace=False).tolist())
-        chosen_set = set(chosen)
-        if len(chosen) < total_target:
-            rem = [i for i in range(len(df)) if i not in chosen_set]
-            chosen.extend(rng.choice(rem, size=min(len(rem), total_target - len(chosen)), replace=False).tolist())
+    if len(chosen) < total_target:
+        rem_all = np.setdiff1d(df.index.to_numpy(), np.asarray(chosen, dtype=np.int64))
+        if len(rem_all) > 0:
+            chosen.extend(rng.choice(rem_all, size=min(len(rem_all), total_target - len(chosen)), replace=False).tolist())
 
     return np.sort(np.asarray(chosen[:total_target], dtype=np.int64))
 

@@ -1,27 +1,25 @@
 {
-  "gerado_em_utc": "2026-12-08T12:16:36Z",
-  "duracao_segundos": 25.29,
-  "dataset_externo": "ashraq/fashion-product-images-small (Hugging Face Parquet)",
-  "total_pecas_unificado": 7026,
-  "pecas_webscraping_br": 2026,
-  "pecas_hf_fashion": 5000,
+  "gerado_em_utc": "2026-12-08T14:18:40Z",
+  "versao": "V4_Vitrine_100pct_HD",
+  "duracao_segundos": 96.79,
+  "dataset_externo_hd": "benitomartin/fashion-product-images-small-900x1200 (shard 0, 900x1200 px)",
+  "total_pecas_unificado_hd": 6349,
+  "pecas_webscraping_br_hd": 5017,
+  "total_marcas_br": 18,
+  "pecas_hf_hd_900x1200": 1332,
+  "rejeitadas_quality_gate_hf": 5,
+  "resolucao_minima_exibicao_px": 408,
+  "resolucao_mediana_largura_px": 900,
   "por_categoria": {
-    "superior": 2340,
-    "inferior": 1886,
-    "calcado": 1497,
-    "acessorio": 1303
+    "superior": 2143,
+    "calcado": 1597,
+    "inferior": 1543,
+    "acessorio": 1066
   },
   "por_genero": {
-    "masculino": 3182,
-    "feminino": 2750,
-    "unissex": 1094
+    "feminino": 3057,
+    "masculino": 2633,
+    "unissex": 659
   },
-  "por_ocasiao_base": {
-    "casual_dia": 4068,
-    "trabalho_esporte_fino": 956,
-    "esportivo_academia": 928,
-    "verao_resort": 674,
-    "noite_urbano": 400
-  },
-  "tamanho_completo_kb": 707.94
+  "tamanho_completo_kb": 1098.03
 }

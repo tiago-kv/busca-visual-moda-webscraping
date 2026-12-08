@@ -19,10 +19,11 @@ REPORTS_DIR = PROJECT_ROOT / "reports"
 FIGURES_DIR = REPORTS_DIR / "figures"
 
 # Artefatos tabulares e vetoriais
-CATALOG_PARQUET = PROCESSED_DATA_DIR / "catalogo_moda.parquet"          # 2.026 peças raspadas (versionado, ~395 KB)
-CATALOG_FULL_PARQUET = PROCESSED_DATA_DIR / "catalogo_completo.parquet"  # ~7.000 peças unificadas (local, ignorado)
-CATALOG_CLOUD_PARQUET = PROCESSED_DATA_DIR / "catalogo_cloud.parquet"    # 1.000 peças balanceadas p/ Cloud (versionado)
-DEMO_EMBEDDINGS_NPZ = PROCESSED_DATA_DIR / "demo_embeddings_f16.npz"     # Embeddings f16 das 1.000 peças (versionado)
+CATALOG_PARQUET = PROCESSED_DATA_DIR / "catalogo_moda.parquet"          # 2.026 peças V1 (versionado, ~392 KB, p/ 01_eda)
+CATALOG_BR_HD_PARQUET = PROCESSED_DATA_DIR / "catalogo_br_hd.parquet"   # ~5.000 peças 18 vitrines BR HD (local, ignorado)
+CATALOG_FULL_PARQUET = PROCESSED_DATA_DIR / "catalogo_completo.parquet"  # ~6.500 peças 100% HD unificadas (local, ignorado)
+CATALOG_CLOUD_PARQUET = PROCESSED_DATA_DIR / "catalogo_cloud.parquet"    # 1.000 peças 100% HD 18 marcas BR (versionado)
+DEMO_EMBEDDINGS_NPZ = PROCESSED_DATA_DIR / "demo_embeddings_f16.npz"     # Embeddings f16 das 1.000 peças HD (versionado)
 POLYVORE_SCORER_NPZ = PROCESSED_DATA_DIR / "polyvore_compat_scorer.npz"  # Scorer Neural Polyvore V3 (< 90 KB, versionado)
 POLYVORE_META_JSON = REPORTS_DIR / "polyvore_compatibility_metrics.json"
 POLYVORE_TAR_URL = "https://github.com/xthan/polyvore-dataset/raw/master/polyvore.tar.gz"
@@ -37,7 +38,13 @@ SCRAPING_META_JSON = REPORTS_DIR / "scraping_metadata.json"
 EXPAND_META_JSON = REPORTS_DIR / "expansion_metadata.json"
 EVAL_METRICS_JSON = REPORTS_DIR / "visual_eval_metrics.json"
 
-# Dataset aberto complementar no Hugging Face (Parquet público, sem autenticação)
+# Dataset aberto HD complementar no Hugging Face (900x1200 px, sem autenticação — substitui 60x80 na vitrine)
+HF_FASHION_HD_SHARD0_URL = (
+    "https://huggingface.co/datasets/benitomartin/fashion-product-images-small-900x1200/resolve/main/data/train-00000-of-00014.parquet"
+)
+HF_FASHION_HD_PARQUET_API = (
+    "https://huggingface.co/api/datasets/benitomartin/fashion-product-images-small-900x1200/parquet"
+)
 HF_FASHION_PARQUET_URLS: tuple[str, ...] = (
     "https://huggingface.co/datasets/ashraq/fashion-product-images-small/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
     "https://huggingface.co/datasets/ashraq/fashion-product-images-small/resolve/refs%2Fconvert%2Fparquet/default/train/0001.parquet",
@@ -223,9 +230,10 @@ PT_TO_EN_FASHION_GLOSSARY: dict[str, str] = {
     "alfaiataria": "tailored formal",
 }
 
-# Parâmetros de miniaturas e pacote cloud (< 1,8 MB no Git)
-THUMB_SIZE: tuple[int, int] = (224, 224)
+# Parâmetros de miniaturas HD, Visual Quality Gate e pacote cloud (< 1,8 MB no Git)
+THUMB_SIZE: tuple[int, int] = (384, 384)
+MIN_DISPLAY_RESOLUTION = 360
 DEMO_CLOUD_MAX_ITEMS = 1000
-DEMO_CLOUD_SCRAPED_ITEMS = 800
-DEMO_CLOUD_HF_ITEMS = 200
+DEMO_CLOUD_SCRAPED_ITEMS = 1000
+DEMO_CLOUD_HF_ITEMS = 0
 RANDOM_STATE = 42

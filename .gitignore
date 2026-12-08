@@ -13,6 +13,7 @@ data/raw/polyvore/
 
 # Catalogo completo local (~7k itens) e indices vetoriais FAISS (reconstruiveis localmente)
 data/processed/catalogo_completo.parquet
+data/processed/catalogo_br_hd.parquet
 data/processed/index/
 *.faiss
 *.index
