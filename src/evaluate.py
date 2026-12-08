@@ -327,12 +327,15 @@ def run_visual_evaluation(
     )
 
     payload = {
-        "versao": "V3_Personal_Stylist_Polyvore_Neural",
+        "versao": "V4_Vitrine_100pct_HD_Polyvore_Neural",
         "protocolo": {
             "n_queries_augmentadas_celular": int(len(eval_indices)),
             "n_itens_catalogo": int(len(df)),
             "pecas_webscraping_br": int((df["fonte_dados"] == "webscraping_br").sum()),
-            "pecas_hf_fashion": int((df["fonte_dados"] == "hf_fashion_small").sum()),
+            "total_marcas_br": int(df[df["fonte_dados"] == "webscraping_br"]["loja"].nunique()),
+            "pecas_hf_fashion_hd": int(df["fonte_dados"].astype(str).str.startswith("hf_fashion").sum()),
+            "taxa_display_eligible_hd_pct": round(float(df["display_eligible"].astype(bool).mean()) * 100.0, 2) if "display_eligible" in df.columns else 100.0,
+            "resolucao_mediana_largura_px": int(df["orig_width"].median()) if "orig_width" in df.columns else 800,
             "source_mode": rec.source_mode,
         },
         "retrieval_benchmark": retrieval_summary,

@@ -24,6 +24,7 @@ from src.compatibility_model import PolyvoreCompatibilityScorer
 from src.config import CATEGORIES, OCCASIONS, PROJECT_ROOT
 from src.embeddings import HSVColorDescriptor, translate_pt_fashion_query
 from src.expand_catalog import map_hf_row_to_taxonomy
+from src.image_quality import assess_image_quality, auto_trim_editorial
 from src.lookbook_card import crop_image_margins, render_mannequin_card_png
 from src.recommender import FashionVisualRecommender, color_harmony_score
 from src.scrape_catalog import clean_html_bs4, infer_category_and_subcategory
@@ -184,6 +185,44 @@ def test_mannequin_v3_multi_lock_and_negative_prompting() -> None:
         assert "travadas" in look["explicacao_look"].lower()
 
     assert color_harmony_score("preto", "branco")[1] == "Neutra Versátil"
+
+
+def test_visual_quality_gate_auto_trim_and_display_eligible_filter() -> None:
+    """Valida Visual Quality Gate (rejeita 60x80, aprova HD), Auto-Trim editorial e filtro display_eligible."""
+    # 1. Selo 60x80 borrado deve ser BLOQUEADO (display_eligible=False)
+    tiny_img = Image.new("RGB", (60, 80), (245, 245, 245))
+    q_tiny = assess_image_quality(tiny_img, orig_w=60, orig_h=80)
+    assert q_tiny["display_eligible"] is False
+
+    # 2. Foto HD 900x1200 nítida com peça contrastada no centro deve ser APROVADA (display_eligible=True)
+    hd_img = Image.new("RGB", (900, 1200), (250, 250, 250))
+    arr = np.asarray(hd_img, dtype=np.uint8).copy()
+    arr[240:960, 220:680] = (30, 45, 70)
+    # Adiciona textura/costura realista para nitidez Laplaciano
+    arr[260:940:12, 240:660] = (55, 75, 110)
+    hd_img = Image.fromarray(arr, mode="RGB")
+    q_hd = assess_image_quality(hd_img, orig_w=900, orig_h=1200)
+    assert q_hd["display_eligible"] is True
+    assert q_hd["quality_score"] >= 0.70
+
+    # 3. Auto-Trim deve remover excesso de bordas brancas
+    trimmed = auto_trim_editorial(hd_img, pad_pct=0.05)
+    assert trimmed.size[0] < hd_img.size[0] and trimmed.size[1] < hd_img.size[1]
+
+    # 4. Motor deve filtrar estritamente display_eligible=True (nunca recomendar itens bloqueados)
+    df, clip_embs, hsv_embs = _make_synthetic_fashion_setup(dim=64)
+    df["display_eligible"] = True
+    df.loc[df["item_id"] == "i1", "display_eligible"] = False
+    rec = FashionVisualRecommender(df, clip_embs, hsv_embs, compatibility_scorer=None)
+    look = rec.complete_the_look(
+        query_clip_vec=rec.clip_embs[0],
+        query_category="superior",
+        query_gender="masculino",
+        exclude_item_id="s1",
+        only_display_eligible=True,
+    )
+    inf_ids = [it["item_id"] for it in look["alternativas_por_categoria"]["inferior"]]
+    assert "i1" not in inf_ids
 
 
 def test_streamlit_app_headless_import() -> None:

@@ -1,43 +1,40 @@
-# Relatório Final de Entrega — Projeto 6 (V3): Consultor de Estilo Visual & Scorer Neural Polyvore
+# Relatório Final de Entrega — Projeto 6 (V4): Consultor de Estilo Visual com Vitrine 100% HD
 
 ## 1. Resumo Executivo
-O Projeto 6 (`busca-visual-moda-webscraping`) foi consolidado em sua **Versão V3 (V2.1 UX + V3 Modelagem)** como um **Consultor de Estilo Visual (*Personal Stylist* Multimodal)** completo, unindo **Web Scraping Ético brasileiro + dataset aberto Hugging Face (`7.026` peças)**, **Fashion-CLIP (`ViT-B/32`)**, **Scorer Neural Siamês de Compatibilidade treinado no Polyvore Outfits (`72 KB`)**, **Prompt Ensembles + Negative Prompting**, **Máscara de Cor YCbCr sem fundo/pele**, **Recorte Arrastável (`streamlit-cropper`)**, **Trava Multi-Peça** e **Manequim Visual em 4 Caixas** com download de **Card PNG**.
+A **Versão V4** do Projeto 6 (`busca-visual-moda-webscraping`) resolveu definitivamente o gargalo de qualidade fotográfica identificado na V3, separando o **Acervo de Treino** da **Vitrine de Exibição 100% HD (`display_eligible = True`)**. A troca dos selos `60×80 px` por **18 vitrines brasileiras editoriais HD (`5.017` peças)** somadas a **`1.332` peças HD (`900×1200 px`)** do Hugging Face (`6.349` peças totais), somada ao **Visual Quality Gate + Auto-Trim Editorial**, elevou tanto a percepção visual quanto as métricas do modelo Fashion-CLIP (**`Recall@1` de `75,5%` → `94,0%`**!).
 
 ---
 
-## 2. Entregáveis Implementados e Validados (V3)
+## 2. Entregáveis Implementados e Validados (V4)
 
 | Pilar | Módulos | Evidência Verificada |
 |---|---|---|
-| **Acervo Unificado (`7.026` peças)** | `src/scrape_catalog.py`, `src/expand_catalog.py` | **2.026** reais de 8 vitrines BR (`robots.txt` auditado; Animale respeitada) + **5.000** balanceadas de `ashraq/fashion-product-images-small` (`superior: 2.340`, `inferior: 1.886`, `calcado: 1.497`, `acessorio: 1.303`). |
-| **Máscara de Cor YCbCr + Isolamento** | `src/color_mask.py` | Remove fundo de estúdio e tom de pele YCbCr; recalculou as `7.026` peças **corrigindo `2.114` cores dominantes** e elevando o `Recall@1` Híbrido em **`+8,5 p.p.`** (`57,5% → 66,0%`). |
-| **Scorer Neural Polyvore Outfits** | `src/compatibility_model.py`, `data/processed/polyvore_compat_scorer.npz` | Rede siamesa simétrica treinada nos splits oficiais disjuntos do **Polyvore Outfits** (`xthan/polyvore-dataset`, *Type-Aware Hard Negatives*). Exportada em **`72,2 KB`** (`float16`, NumPy puro `< 0,5 ms`). |
-| **Prompt Ensemble + Negative Prompt + Multi-Crop** | `src/config.py`, `src/embeddings.py` | 4 prompts positivos + 2 negativos por ocasião + 5 prompts + *center-zoom* para `acessorio` (**`80% → 88%`**, `+8,0 p.p.`). |
-| **Motor V3 + Trava Multi-Peça + MMR** | `src/recommender.py`, `src/lookbook_card.py` | Suporta travar 1–3 caixas e re-harmonizar o restante; diversidade multi-acervo BR+HF saltou de **`28,0% → 59,3%` (+31,3 p.p.)**; gera Card PNG `1000×1360 px` limpo. |
-| **App Streamlit V3** | `src/app.py` | Manequim em 4 Caixas, **recorte arrastável com o mouse** (`streamlit-cropper`), toggle *Isolar peça*, upload opcional de 2ª peça, trava `🔒` + botão **Re-harmonizar**, `Opção 1/2/3`, Foto+Texto, Card PNG e aba de Benchmark Polyvore. |
-| **Avaliação, Notebooks & Testes** | `src/evaluate.py`, `notebooks/01_eda.ipynb`, `notebooks/02_model.ipynb`, `tests/test_pipeline.py` | Notebooks executados no kernel `visual-fashion-venv`, **8 figuras (`01`–`08`)** inspecionadas visualmente e **5/5 testes passando** (`pytest -v`). |
+| **Visual Quality Gate & Auto-Trim** | `src/image_quality.py` | Bloqueia imagens `< 360 px` ou borradas (variância do Laplaciano), recorta bordas brancas mortas (`auto_trim_editorial`) e gera miniaturas locais nítidas `384×384 px` (`quality=88`). |
+| **18 Vitrines Brasileiras HD** | `src/scrape_catalog.py` | **5.017 peças reais HD** aprovadas (`robots.txt` auditado em 100% das lojas), adicionando **Osklen, Aramis, Dudalina, Le Lis, John John, Track&Field, Democrata, Santa Lolla, Constance e Chilli Beans** às 8 marcas originais. |
+| **Dataset Aberto HD `900×1200`** | `src/expand_catalog.py` | **1.332 peças HD (`900×1200 px`)** de `benitomartin/fashion-product-images-small-900x1200` (shard 0), totalizando **6.349 peças 100% HD** (`superior: 2.143`, `calcado: 1.597`, `inferior: 1.543`, `acessorio: 1.066`). |
+| **Cloud 100% HD `< 1,8 MB`** | `src/embeddings.py`, `data/processed/` | `1.000` peças balanceadas nas **18 marcas BR** com URL HTTPS HD direta (zero base64 `96×96` borrado); total versionado em `data/processed/` = **`1.636 KB` (`1,60 MB`) < `1,8 MB`** já incluindo o Scorer Polyvore (`72 KB`). |
+| **Renderização HD & Filtro `display_eligible`** | `src/recommender.py`, `src/lookbook_card.py`, `src/app.py` | Motor filtra `only_display_eligible=True`; Streamlit e Card PNG priorizam URL HD + `auto_trim_editorial`, preservando recorte arrastável (`streamlit-cropper`), trava multi-peça, Foto+Texto e Scorer Neural Polyvore. |
+| **Benchmark, Notebooks & Testes** | `src/evaluate.py`, `notebooks/02_model.ipynb`, `tests/test_pipeline.py` | **6/6 testes PASS** (incluindo Quality Gate, Auto-Trim e filtro `display_eligible`), `02_model.ipynb` executado no kernel `visual-fashion-venv` e figuras HD `04`–`08` inspecionadas visualmente. |
 
 ---
 
-## 3. Resultados Quantitativos Consolidados (V3)
+## 3. Resultados Quantitativos Finais (V4 — `6.349` peças 100% HD)
 
-1. **Benchmark Supervisionado Polyvore Outfits (Split Oficial Disjunto `test_no_dup.json`):**
-   - **Pairwise ROC-AUC:** **`69,0%`** (Scorer Neural V3) vs `58,6%` (Cosseno CLIP) → **`+10,4 p.p.`**
-   - **Average Precision (AP):** **`69,3%`** vs `58,8%` → **`+10,5 p.p.`**
-   - **Fill-in-the-Blank (`n = 1.000` outfits, 4 opções mesma categoria):** **`48,7%`** vs `40,4%` (Cosseno CLIP; aleatório `25,0%`) → **`+8,3 p.p.`**
-2. **Retrieval sob Foto de Celular (`n = 200`, `7.026` peças):**
-   - **Fashion-CLIP:** `Recall@1 = 75,5%`, `Recall@5 = 89,5%`, `MRR@5 = 0,8113`, `Cat Prec@5 = 93,2%`.
-   - **Híbrido (CLIP + Cor YCbCr):** `Recall@1 = 66,0%` (`+8,5 p.p.` vs V2), `Recall@5 = 80,5%`.
-   - **Baseline HSV:** `Recall@1 = 8,5%`, `Recall@5 = 15,5%`.
-3. **Zero-Shot Multi-Crop & Recorte Focado:**
-   - **Acurácia Geral 4×4:** **`90,5%`** (`Superior: 98%`, `Calçado: 90%`, `Acessório: 88%`, `Inferior: 86%`).
-   - **Impacto do recorte em `inferior` (`n = 80`):** `66,3% → 82,5%` (**`+16,25 p.p.`**).
-4. **Manequim em 4 Caixas V3 (`n = 150` looks nas 5 ocasiões):**
-   - **4 caixas completas:** `100,0%` | **Coerência de gênero:** `100,0%` | **Harmonia cromática:** `93,5%` | **Compatibilidade Neural Polyvore:** `79,8%` | **Diversidade Multi-Acervo BR+HF:** **`59,3%`** (`+31,3 p.p.` vs V2).
+1. **Impacto *Data-Centric AI* no Retrieval sob Foto de Celular (`n = 200`):**
+   - **Fashion-CLIP:** **`Recall@1 = 94,0%` (+18,5 p.p. vs V3)**, **`Recall@5 = 98,0%`**, **`MRR@5 = 0,956`**, **`NDCG@5 = 0,962`**, **`Cat Prec@5 = 93,8%`**.
+   - **Híbrido (CLIP + Máscara YCbCr):** **`Recall@1 = 85,0%` (+19,0 p.p. vs V3)**, **`Recall@5 = 96,0%`**.
+   - **Baseline HSV:** `Recall@1 = 26,5%`, `Recall@5 = 41,0%`.
+2. **Zero-Shot Multi-Crop & Recorte Focado:**
+   - **`Acessório = 92,0%`**, **`Superior = 96,0%`**, **`Calçado = 94,0%`**.
+   - **Recorte Focado em `inferior` (`n = 80`):** `65,0% → 87,5%` (**`+22,5 p.p.`**).
+3. **Scorer Neural Polyvore Outfits (Split Oficial Disjunto `test_no_dup.json`):**
+   - **ROC-AUC:** **`69,0%`** vs `58,6%` (**`+10,4 p.p.`**) | **FITB (4 opções, `n = 1.000`):** **`48,7%`** vs `40,4%` (**`+8,3 p.p.`**).
+4. **Manequim Visual 4 Caixas HD (`n = 150` looks nas 5 ocasiões):**
+   - **4 caixas completas:** `100,0%` | **Coerência de gênero:** `100,0%` | **Harmonia cromática:** **`94,0%`** | **Diversidade Multi-Marca:** **`99,3%`** | **Combinação BR + HF `900×1200`:** **`78,0%`** | **Trabalho / Esporte Fino:** **`82,9%`**.
 
 ---
 
-## 4. Auditoria de Governança & Tamanho no Git
-- **Zero caminhos absolutos ou segredos** em `src/` (validado por teste automatizado).
-- **Total versionado em `data/processed/`:** **`1.656 KB` (`1,62 MB`) < `1,8 MB`** (`catalogo_moda.parquet` + `catalogo_cloud.parquet` + `demo_embeddings_f16.npz` + `polyvore_compat_scorer.npz`).
-- **Isolamento preservado:** Projetos 1 a 5 intocados, nenhum `git push` ou deploy externo executado.
+## 4. Auditoria de Governança
+- **Zero caminhos absolutos ou segredos** em `src/`.
+- **Total versionado em `data/processed/`:** **`1.636 KB` (`1,60 MB`) < `1,8 MB`**.
+- **Isolamento preservado:** Projetos 1 a 5 intocados e nenhum `git push` ou deploy externo executado.
