@@ -278,6 +278,10 @@ class FashionVisualRecommender:
             self.df["fonte_dados"] = "webscraping_br"
         if "img_b64" not in self.df.columns:
             self.df["img_b64"] = ""
+        if "display_eligible" not in self.df.columns:
+            self.df["display_eligible"] = True
+        if "quality_score" not in self.df.columns:
+            self.df["quality_score"] = 0.85
 
         self.clip_embs = self._l2_normalize(np.asarray(clip_embeddings, dtype=np.float32))
         self.hsv_embs = (
@@ -380,6 +384,7 @@ class FashionVisualRecommender:
         query_price: float | None = None,
         category_filter: str | None = None,
         gender_filter: str | None = None,
+        only_display_eligible: bool = True,
     ) -> dict[str, Any]:
         """Recupera Top-K variações visualmente mais similares (suporta vetor composto Foto + Texto)."""
         n = len(self.df)
@@ -416,6 +421,10 @@ class FashionVisualRecommender:
                 scores = 0.80 * scores + 0.08 * hsv_s + 0.06 * col_bonus + 0.06 * cat_bonus
 
         mask = np.ones(n, dtype=bool)
+        if only_display_eligible:
+            elig_mask = self.df["display_eligible"].astype(bool).to_numpy()
+            if elig_mask.any():
+                mask &= elig_mask
         if exclude_item_id and exclude_item_id in self._id_to_pos:
             mask[self._id_to_pos[exclude_item_id]] = False
         if category_filter and category_filter != "Todas":
@@ -460,6 +469,7 @@ class FashionVisualRecommender:
         lambda_mmr: float = 0.70,
         exclude_item_id: str | None = None,
         use_neural_scorer: bool = True,
+        only_display_eligible: bool = True,
     ) -> dict[str, Any]:
         """Monta/Re-harmoniza o Manequim em 4 Caixas com Polyvore Neural Scorer, trava multi-peça e Negative Prompting."""
         active_vec = composed_query_vec if composed_query_vec is not None else query_clip_vec
@@ -537,6 +547,8 @@ class FashionVisualRecommender:
             mask = (self.df["categoria"].to_numpy() == cat) & (
                 self.df["genero_alvo"].isin(allowed_genders).to_numpy()
             )
+            if only_display_eligible:
+                mask &= self.df["display_eligible"].astype(bool).to_numpy()
             if cat == "acessorio":
                 low_titles = self.df["titulo"].astype(str).str.lower()
                 non_garment = ~low_titles.str.contains(
@@ -552,6 +564,8 @@ class FashionVisualRecommender:
             cand_idx = np.flatnonzero(mask)
             if len(cand_idx) == 0:
                 mask = self.df["categoria"].to_numpy() == cat
+                if only_display_eligible:
+                    mask &= self.df["display_eligible"].astype(bool).to_numpy()
                 for eid in excluded_ids:
                     if eid in self._id_to_pos:
                         mask[self._id_to_pos[eid]] = False

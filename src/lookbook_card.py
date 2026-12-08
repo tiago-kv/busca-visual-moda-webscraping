@@ -20,6 +20,7 @@ import requests
 import truststore
 
 from src.config import CATEGORY_LABELS_PT, PROJECT_ROOT
+from src.image_quality import auto_trim_editorial
 
 truststore.inject_into_ssl()
 
@@ -74,19 +75,38 @@ def load_item_pil(
     project_root: Path = PROJECT_ROOT,
     allow_network: bool = True,
     timeout: float = 6.0,
+    prefer_hd_url: bool = False,
 ) -> Image.Image:
-    """Carrega imagem PIL de um item do catálogo com fallback seguro (local -> base64 -> HTTPS -> placeholder)."""
-    # 1. Miniatura local em data/raw/thumbs/ (execução local completa)
+    """Carrega imagem PIL em alta definição (URL HD ou thumb local 384px -> base64 -> placeholder)."""
+    url = str(row.get("url_imagem") or "").strip()
+    if prefer_hd_url and allow_network and url.startswith("http"):
+        try:
+            resp = requests.get(url, timeout=timeout, headers={"User-Agent": "busca-visual-moda-v4-hd/1.0"})
+            if resp.status_code == 200 and resp.content:
+                return Image.open(BytesIO(resp.content)).convert("RGB")
+        except Exception:
+            pass
+
+    # 1. Miniatura local em data/raw/thumbs/ (384x384 HD na V4)
     rel = str(row.get("thumb_relpath") or "").strip()
     if rel:
         local_p = project_root / rel
         if local_p.exists():
             try:
-                return Image.open(local_p).convert("RGB")
+                im = Image.open(local_p).convert("RGB")
+                # Se for miniatura antiga 224x224 e houver URL HD disponível com rede ativa, usa HD!
+                if min(im.size) < 320 and allow_network and url.startswith("http"):
+                    try:
+                        resp = requests.get(url, timeout=timeout, headers={"User-Agent": "busca-visual-moda-v4-hd/1.0"})
+                        if resp.status_code == 200 and resp.content:
+                            return Image.open(BytesIO(resp.content)).convert("RGB")
+                    except Exception:
+                        pass
+                return im
             except Exception:
                 pass
 
-    # 2. Miniatura JPEG base64 embutida no catalogo_cloud.parquet (itens HF no Cloud)
+    # 2. Miniatura JPEG base64 se presente
     b64_str = str(row.get("img_b64") or "").strip()
     if b64_str:
         try:
@@ -95,11 +115,10 @@ def load_item_pil(
         except Exception:
             pass
 
-    # 3. URL pública HTTPS (itens raspados das 8 vitrines brasileiras no Cloud)
-    url = str(row.get("url_imagem") or "").strip()
+    # 3. URL pública HTTPS HD
     if allow_network and url.startswith("http"):
         try:
-            resp = requests.get(url, timeout=timeout, headers={"User-Agent": "busca-visual-moda-v2/1.0"})
+            resp = requests.get(url, timeout=timeout, headers={"User-Agent": "busca-visual-moda-v4-hd/1.0"})
             if resp.status_code == 200 and resp.content:
                 return Image.open(BytesIO(resp.content)).convert("RGB")
         except Exception:
@@ -109,7 +128,13 @@ def load_item_pil(
 
 
 def get_streamlit_image_source(row: dict[str, Any], project_root: Path = PROJECT_ROOT) -> Image.Image | str:
-    """Retorna a melhor fonte para ``st.image`` (local Path/PIL, base64 PIL ou URL HTTPS) sem quebras."""
+    """Prioriza imagem HD (URL CDN pública -> miniatura local HD 384px -> base64 -> placeholder)."""
+    # 1. URL pública HTTPS em alta definição (18 marcas BR editoriais — renderização cristalina!)
+    url = str(row.get("url_imagem") or "").strip()
+    if url.startswith("http"):
+        return url
+
+    # 2. Miniatura local HD 384x384 (dataset aberto HF 900x1200 com Auto-Trim)
     rel = str(row.get("thumb_relpath") or "").strip()
     if rel:
         local_p = project_root / rel
@@ -119,16 +144,13 @@ def get_streamlit_image_source(row: dict[str, Any], project_root: Path = PROJECT
             except Exception:
                 pass
 
+    # 3. Fallback base64 se presente
     b64_str = str(row.get("img_b64") or "").strip()
     if b64_str:
         try:
             return Image.open(BytesIO(base64.b64decode(b64_str))).convert("RGB")
         except Exception:
             pass
-
-    url = str(row.get("url_imagem") or "").strip()
-    if url.startswith("http"):
-        return url
 
     return make_placeholder_image(str(row.get("titulo") or "Peça"))
 
@@ -157,7 +179,8 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageF
 
 
 def _fit_contain(img: Image.Image, box_w: int, box_h: int, bg: tuple[int, int, int] = (250, 249, 246)) -> Image.Image:
-    rgb = img.convert("RGB")
+    # Aplica auto-trim editorial antes de ajustar na caixa para a peça preencher o card com elegância
+    rgb = auto_trim_editorial(img.convert("RGB"), pad_pct=0.05)
     contained = ImageOps.contain(rgb, (box_w, box_h), method=Image.Resampling.LANCZOS)
     canvas = Image.new("RGB", (box_w, box_h), bg)
     ox = (box_w - contained.size[0]) // 2

@@ -299,18 +299,20 @@ def main() -> None:
     rec = load_recommender()
     df = rec.df
     n_br = int((df["fonte_dados"] == "webscraping_br").sum()) if "fonte_dados" in df.columns else len(df)
-    n_hf = int((df["fonte_dados"] == "hf_fashion_small").sum()) if "fonte_dados" in df.columns else 0
+    n_hf = int(df["fonte_dados"].astype(str).str.startswith("hf_fashion").sum()) if "fonte_dados" in df.columns else 0
+    n_brands_br = int(df[df["fonte_dados"] == "webscraping_br"]["loja"].nunique()) if "fonte_dados" in df.columns else int(df["loja"].nunique())
 
     if "locked_catalog_slots" not in st.session_state:
         st.session_state["locked_catalog_slots"] = {}
 
     with st.sidebar:
-        st.header("🎨 Direção de Estilo V3")
+        st.header("🎨 Direção de Estilo V4 HD")
         st.caption(
-            f"**Acervo ativo:** `{len(df):,}` peças (`{rec.source_mode}`)\n\n"
-            f"• Vitrines BR raspadas: **{n_br:,}**\n"
-            f"• Acervo Editorial HF: **{n_hf:,}**\n"
-            f"• Scorer Neural Polyvore: **{'Ativo ✅' if rec.compat_scorer is not None else 'Fallback'}**"
+            f"**Vitrine 100% HD:** `{len(df):,}` peças (`{rec.source_mode}`)\n\n"
+            f"• **{n_brands_br} marcas BR HD:** **{n_br:,}** peças\n"
+            f"• **Acervo Editorial HD (900×1200):** **{n_hf:,}** peças\n"
+            f"• **Visual Quality Gate:** Ativo (`≥ 360px` + Auto-Trim)\n"
+            f"• **Scorer Neural Polyvore:** **{'Ativo ✅' if rec.compat_scorer is not None else 'Fallback'}**"
         )
         st.divider()
 
@@ -645,7 +647,9 @@ def main() -> None:
                     elif sk == second_piece_slot and second_piece_img is not None:
                         slots_pil[sk] = second_piece_img
                     elif active_slots_meta.get(sk):
-                        slots_pil[sk] = load_item_pil(active_slots_meta[sk], PROJECT_ROOT, allow_network=True)
+                        slots_pil[sk] = load_item_pil(
+                            active_slots_meta[sk], PROJECT_ROOT, allow_network=True, prefer_hd_url=True
+                        )
                 gender_lbl = {"unissex": "Todos / Unissex", "masculino": "Masculino", "feminino": "Feminino"}[target_gender]
                 png_bytes = render_mannequin_card_png(
                     slots_images=slots_pil,
