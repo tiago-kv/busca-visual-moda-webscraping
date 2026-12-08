@@ -1,60 +1,46 @@
-# Relatório de Entrega — Projeto 6 (`busca-visual-moda-webscraping`)
+# Relatório Final de Entrega — Projeto 6 (V2): Consultor de Estilo Visual & Motor Multimodal em 4 Caixas
 
-**Repositório:** `busca-visual-moda-webscraping` (branch `main`, ambiente Python `3.11.8` isolado)  
-**Tema:** Varejo & E-commerce de Moda — Busca Visual por Foto ("Google Lens de Nicho"), Inteligência de Preço Justo e Recomendação Complementar ("Complete o Look")  
-**Fonte Real:** Web Scraping Ético em **8 vitrines brasileiras reais** (`Hering`, `Reserva`, `FARM Rio`, `Olympikus`, `Insider`, `Zerezes`, `Minimal Club`, `Yuool`) com verificação automática de `robots.txt`
-
----
-
-## 1. Balanço das Etapas Concluídas (Papéis 1, 2 e 3)
-
-1. **Papel 1 — Arquiteto de Visão Computacional e Recomendação:**
-   - Criada estrutura modular padrão, `.gitignore` rigoroso (bloqueando `.venv/`, `.env`, `data/raw/*`, `data/raw/thumbs/`, `data/processed/index/*` e `*.faiss`), `PLANO_EXECUCAO.md` e `DECISOES.md`, com commit inicial limpo na `main`.
-2. **Papel 2 — Engenheiro de Scraping, Multimodal ML e Avaliação:**
-   - Ambiente `.venv` (Python `3.11.8`) + kernel `visual-fashion-venv` (`--sys-prefix`), com 19 dependências fixadas em `requirements.txt` (`transformers==5.27.0`, `torch==2.15.0`, `faiss-cpu==1.16.1`, `beautifulsoup4==4.15.0`, `streamlit==1.68.0`, `pytest==9.2.0`, etc.).
-   - Coletadas **2.026 peças reais** em 8 lojas (`superior: 840`, `inferior: 636`, `acessorio: 303`, `calcado: 247`; 6 estilos; `robots.txt` respeitado automaticamente na 9ª loja), com extração de paleta cromática real e persistência leve em `data/processed/catalogo_moda.parquet` (**394,8 KB**).
-   - Extraídos embeddings multimodais com **`patrickjohncyh/fashion-clip`** (`ViT-B/32`, 512-d) + descritor clássico **HSV (96-d)** + índice **FAISS** local + pacote leve balanceado **`data/processed/demo_embeddings_f16.npz`** (**840,0 KB**, 800 peças nas 8 lojas — somando **1,20 MB < 1,5 MB no Git** para boot rápido no cloud).
-   - Executados de ponta a ponta `notebooks/01_eda.ipynb` e `notebooks/02_model.ipynb` no kernel `visual-fashion-venv`, gerando e inspecionando visualmente **7 figuras executivas** (`01` a `07`, incluindo mosaico real do catálogo e 3 Lookbooks completos).
-3. **Papel 3 — App Interativo (Upload de Foto), QA e Revisor de Portfólio:**
-   - Implementado `src/app.py` (Streamlit com upload `jpg/png/webp`, 6 demos clicáveis, zero-shot Fashion-CLIP, diagnóstico de preço IQR, Top-K similares e Complete o Look com filtro de gênero, teto de orçamento R\$ e 3 alternativas clicáveis por categoria).
-   - Criada suíte `tests/test_pipeline.py` (**5 passed em 7,24s**, sem rede, incluindo importação headless do `src/app.py`), CI em `.github/workflows/ci.yml` e `README.md` executivo.
+## 1. Resumo Executivo
+O Projeto 6 (`busca-visual-moda-webscraping`) foi evoluído para a **Versão V2**, consolidando-se como um **Consultor de Estilo Visual (*Personal Stylist* Multimodal)** focado em recomendação de looks completos, harmonização cromática e busca multimodal composta (**Foto + Texto**), preservando integralmente o acervo brasileiro raspado na V1 e expandindo a cobertura visual para **7.026 peças**.
 
 ---
 
-## 2. Respostas Quantificadas às 3 Perguntas de Produto / Engenharia
+## 2. Entregáveis Implementados e Validados
 
-| Pergunta | Resultado Validado (`reports/visual_eval_metrics.json`) |
-| :--- | :--- |
-| **Q1 — Recuperação Visual sob Foto de Celular (`n = 160`)** | **Fashion-CLIP** atinge **`Recall@1 = 88,1%`**, **`Recall@5 = 100,0%`**, **`MRR@5 = 0,9317`** e **`NDCG@5 = 0,9490`**, contra **`30,0%` Recall@1 / `46,9%` Recall@5** do **Baseline HSV** (**+58,1 p.p.** de ganho em Recall@1!). O modo **Híbrido** atinge a maior `Category Precision@5` (**`92,6%`** vs `46,0%` HSV). |
-| **Q2 — Cold Start & Complete o Look (`n = 120`)** | Classificação **zero-shot Fashion-CLIP** atinge **`90,0%`** de acurácia (`97,5%` em Parte Superior e Calçados). Nos 120 looks gerados: **`100%` dos 3 slots preenchidos**, **`100%` de coerência de gênero**, **`93,4%` de harmonia cromática**, **`97,2%` de coerência de estilo** e **`62,5%` de diversidade multi-loja**. |
-| **Q3 — Inteligência de Preço Visual (`n = 300` LOO)** | A mediana dos Top-10 vizinhos visuais CLIP reduz o **MdAPE** de **`56,7%`** (mediana global da categoria) para **`21,8%`** (**−61,6% de erro**, chegando a **`12,5%` em Calçados** e **`18,2%` em Acessórios**), com **Spearman `r = 0,858`** e **cobertura do IQR = `53,7%`**. |
-
----
-
-## 3. Auditoria de Qualidade e Governança
-
-- **Portabilidade:** 0 ocorrências de `C:\Users` ou segredos em `src/` (validado via `pytest`).
-- **Peso no Git:** apenas **1,20 MB** em `data/processed/` (`catalogo_moda.parquet` 394,8 KB + `demo_embeddings_f16.npz` 840,0 KB); `data/raw/thumbs/`, `data/processed/index/*` (`*.faiss`) e `.venv/` 100% ignorados no `.gitignore`.
-- **Isolamento:** Projetos 1, 2, 3, 4 e 5 permaneceram totalmente intocados.
+| Pilar | Artefato | Evidência Verificada |
+|---|---|---|
+| **Web Scraping Ético + Expansão HF** | `src/scrape_catalog.py`, `src/expand_catalog.py` | **7.026 peças unificadas** = **2.026** reais de 8 vitrines BR (`robots.txt` auditado; Animale respeitada) + **5.000** balanceadas de `ashraq/fashion-product-images-small` (`superior: 2.340`, `inferior: 1.886`, `calcado: 1.497`, `acessorio: 1.303`). |
+| **Embeddings Incrementais & Cloud `< 1,8 MB`** | `src/embeddings.py`, `data/processed/` | `patrickjohncyh/fashion-clip` (ViT-B/32, 512-d) + FAISS `IndexFlatIP`, reaproveitando 2.026 vetores da V1 e indexando 5.000 novas peças em `531,7s` de CPU. Pacote Cloud de **1.000 peças** (`800` BR URL + `200` HF base64) somando apenas **`1.583 KB` (`1,55 MB`) < `1,8 MB`** em `data/processed/`. |
+| **Motor Personal Stylist V2** | `src/recommender.py` | **5 Ocasiões Zero-Shot**, **Busca Composta Foto + Texto** ($\vec{v} = \alpha \vec{v}_{\text{img}} + (1-\alpha)\vec{v}_{\text{txt}}$ com glossário PT→EN), coerência de gênero, 4 rótulos de harmonia cromática (`Neutra Versátil`, `Monocromática`, `Análoga`, `Complementar`), higiene semântica na caixa Acessório, diversidade MMR (3 opções/caixa) e explicação **"Por que este look funciona?"**. |
+| **Recorte + Card PNG 4 Caixas** | `src/lookbook_card.py` | Recorte percentual seguro (`crop_image_margins`), loader resiliente (local → base64 → HTTPS → placeholder) e gerador de **Card Visual PNG (1000×1360 px)** via `Pillow` no formato estruturado de 4 Caixas. |
+| **App Interativo Streamlit V2** | `src/app.py` | Layout de **Manequim Visual em 4 Caixas** (Topo: `1. Parte Superior`; Meio: `2. Parte Inferior`; Base 2 colunas: `3. Calçado` e `4. Acessório`), selo `★ Sua Peça`, troca individual `Opção 1 / 2 / 3`, sliders de recorte, campo Foto + Texto, botão **Baixar Card do Look (PNG)** e variações visuais recolhidas em expander (sem foco comercial/preços). |
+| **Benchmark & Notebooks** | `src/evaluate.py`, `notebooks/01_eda.ipynb`, `notebooks/02_model.ipynb` | Executados integralmente no kernel `visual-fashion-venv`, gerando `reports/visual_eval_metrics.json` e 7 figuras inspecionadas visualmente (`01` a `07`). |
+| **Testes, Roadmap e Governança** | `tests/test_pipeline.py`, `pytest.ini`, `DECISOES.md`, `README.md` | **5/5 testes automatizados PASS** (portabilidade, taxonomia BR+HF, tradução PT→EN, recorte, Card PNG 4 Caixas, 5 ocasiões MMR e import headless do app) + **Roadmap de Evolução Futura** documentado. |
 
 ---
 
-## 4. Comandos Manuais para Publicar no GitHub e Subir o App
+## 3. Principais Resultados Quantitativos (V2 — `7.026` peças)
 
-> Nenhum `git push` ou deploy externo foi executado automaticamente.
+1. **Retrieval sob Augmentations de Foto de Celular (`n = 200`):**
+   - **Baseline HSV (96-d):** `Recall@1 = 8,5%`, `Recall@5 = 15,5%`, `MRR@5 = 0,1087`, `Cat Prec@5 = 42,8%`.
+   - **Fashion-CLIP (512-d):** **`Recall@1 = 75,5%` (+67,0 p.p.)**, **`Recall@5 = 89,5%` (+74,0 p.p.)**, **`MRR@5 = 0,8113`**, **`NDCG@5 = 0,8324`**, **`Cat Prec@5 = 93,2%`**.
+   - **Híbrido (CLIP + Meta):** `Recall@1 = 57,5%`, `Recall@5 = 76,0%`, `Cat Prec@5 = 92,8%`.
+2. **Zero-Shot de Categoria (4×4) & Impacto do Recorte Focado:**
+   - **Acurácia Geral Zero-Shot:** **`90,5%`** (`96%` em Parte Superior e Calçado, `90%` em Parte Inferior, `80%` em Acessório).
+   - **Prova empírica do recorte em `inferior` (`n = 80` fotos reais de corpo inteiro):** acurácia saltou de **`68,8%` para `85,0%` (+16,25 p.p.)**, endereçando diretamente o modo de erro identificado na V1.
+3. **Busca Multimodal Composta (Foto + Texto PT, `n = 60 × 4`, `α = 0,65`):**
+   - **Ganho médio relativo de alinhamento à ocasião-alvo:** **`+6,64%`** (`+10,88%` em *"tons escuros e neutros"*, `+6,85%` em *"leve para verão praia"*, `+4,83%` em *"versão mais social"*, `+4,01%` em *"pegada esportiva academia"*).
+4. **Qualidade do Manequim em 4 Caixas (`n = 150` looks nas 5 ocasiões):**
+   - **Preenchimento das 4 caixas:** **`100,0%`**
+   - **Coerência de gênero:** **`100,0%`**
+   - **Harmonia cromática média:** **`93,4%`**
+   - **Coerência de estilo média:** **`95,8%`**
+   - **Coerência de ocasião zero-shot:** **`75,6%`** (pico de **`80,0%`** em *Verão / Resort* e **`76,6%`** em *Casual / Dia a Dia*).
 
-### Passo 1 — Publicar no GitHub (`tiago-kv`)
-Crie o repositório vazio `busca-visual-moda-webscraping` em `https://github.com/new` e execute:
-```powershell
-cd C:\Users\conta\Downloads\Estudos\busca-visual-moda-webscraping
-git remote add origin https://github.com/tiago-kv/busca-visual-moda-webscraping.git
-git branch -M main
-git push -u origin main
-```
+---
 
-### Passo 2 — Testar Localmente e Fazer Deploy no Streamlit Community Cloud
-```powershell
-cd C:\Users\conta\Downloads\Estudos\busca-visual-moda-webscraping
-.\.venv\Scripts\streamlit.exe run src/app.py
-```
-No **[share.streamlit.io](https://share.streamlit.io)**, aponte para `tiago-kv/busca-visual-moda-webscraping` → branch `main` → `src/app.py`.
+## 4. Auditoria de Governança & Portabilidade
+- **Zero caminhos absolutos ou segredos** em `src/` (validado por teste automatizado).
+- **Zero artefatos pesados no Git:** `.venv/`, `data/raw/`, `data/processed/catalogo_completo.parquet` e `data/processed/index/` ignorados no `.gitignore`.
+- **Total de dados versionados em `data/processed/`:** **`1.583 KB` (`1,55 MB`) < `1,8 MB`**.
+- **Isolamento preservado:** Projetos 1 a 5 mantidos intactos e nenhum `git push` ou deploy externo executado.

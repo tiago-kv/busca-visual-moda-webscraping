@@ -1,134 +1,92 @@
-# Busca Visual de Moda, Diagnóstico de Preço e "Complete o Look" (Fashion-CLIP + FAISS)
+# 🧥 Consultor de Estilo Visual — Personal Stylist Multimodal (V2)
 
-[![CI — Testes Busca Visual de Moda](https://github.com/tiago-kv/busca-visual-moda-webscraping/actions/workflows/ci.yml/badge.svg)](https://github.com/tiago-kv/busca-visual-moda-webscraping/actions/workflows/ci.yml)
-![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)
-![Streamlit Ready](https://img.shields.io/badge/Deploy-Streamlit%20Cloud%20%7C%20HF%20Spaces-FF4B4B.svg)
-![Multimodal AI](https://img.shields.io/badge/Stack-Fashion--CLIP%20%7C%20FAISS%20%7C%20BS4%20%7C%20Streamlit-059669.svg)
-
-Motor multimodal ponta a ponta de **Visão Computacional e Recomendação para Varejo de Moda** ("Google Lens de Nicho") construído sobre um catálogo real multi-estilo de **2.026 peças coletadas via web scraping ético em 8 vitrines brasileiras** (**Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club e Yuool**), resolvendo *cold start* (zero histórico de cliques) com:
-1. **Busca Visual por Foto (`Fashion-CLIP ViT-B/32` + `FAISS IndexFlatIP`):** encontra peças visualmente equivalentes sob variações reais de foto de celular;
-2. **Inteligência de Preço Visual (Mediana & IQR):** classifica qualquer oferta em *Abaixo da média*, *Preço justo* ou *Acima da média* pela vizinhança visual real multi-loja;
-3. **Recomendação Complementar ("Complete o Look"):** monta um **catálogo visual de fotos na tela** com peças complementares combinando *zero-shot* Fashion-CLIP, coerência de gênero, harmonia cromática, diversidade MMR, teto opcional de orçamento (R\$) e **3 alternativas clicáveis por categoria**.
+Motor multimodal de **Recomendação de Estilo & Montagem de Looks em 4 Caixas** com **Web Scraping Ético + Expansão Hugging Face (`7.026` peças)**, **Fashion-CLIP (`ViT-B/32`)**, **FAISS**, **Busca Composta Foto + Texto**, **Recorte Interativo**, **5 Ocasiões Zero-Shot** e exportação de **Card Visual PNG** em Streamlit.
 
 ---
 
-## Arquitetura Multimodal do Sistema
+## 🎯 O que o projeto entrega
 
-```mermaid
-flowchart LR
-    A["8 Vitrines Brasileiras<br/>robots.txt + Rate Limit<br/>requests + BeautifulSoup4"] --> B["scrape_catalog.py<br/>2.026 peças + Paleta HSV<br/>thumbs 224x224 (ignorado)"]
-    B --> C["Fashion-CLIP ViT-B/32<br/>Embeddings L2 (512-d)<br/>FAISS + Cloud Demo f16 (840 KB)"]
-    U["Upload de Foto<br/>(jpg/png/webp)"] --> D["Zero-Shot Fashion-CLIP<br/>Categoria + Estilo + Paleta"]
-    D --> E1["Motor 1: Top-K Similares<br/>+ Preço Justo (Mediana/IQR)"]
-    D --> E2["Motor 2: Complete o Look<br/>Gênero + Estilo + Cores + MMR + R$"]
-    C --> E1
-    C --> E2
-    E1 --> F["src/app.py (Streamlit)<br/>Upload + Preço + Lookbook Visual"]
-    E2 --> F
-```
-
----
-
-## Principais Resultados da Avaliação Offline
-
-| Pergunta de Produto / Engenharia | Resultado Quantificado (Catálogo Real — 2.026 Peças / 8 Lojas) |
-| :--- | :--- |
-| **Q1 — Recuperação Visual sob Foto de Celular (`n = 160`)** | **Fashion-CLIP** atinge **`Recall@1 = 88,1%`** e **`Recall@5 = 100,0%`** (`MRR@5 = 0,932`, `NDCG@5 = 0,949`), superando o **Baseline HSV** (`30,0%` Recall@1 / `46,9%` Recall@5) em **+58,1 p.p.** de Recall@1! O modo **Híbrido** lidera em `Category Precision@5` (**`92,6%`** vs `46,0%` HSV). |
-| **Q2 — Cold Start Zero-Shot & Complete o Look (`n = 120`)** | Classificação **zero-shot** atinge **`90,0%` de acurácia** (`97,5%` em Superior e Calçados) sem treino supervisionado. Os 120 looks gerados alcançam **`100%` de preenchimento dos 3 slots**, **`100%` de coerência de gênero**, **`93,4%` de harmonia cromática**, **`97,2%` de coerência de estilo** e **`62,5%` de diversidade multi-loja**. |
-| **Q3 — Inteligência de Preço Visual (`n = 300`, LOO)** | A mediana dos Top-10 vizinhos visuais reduz o **MdAPE** de **`56,7%`** (mediana global da categoria) para **`21,8%`** (**−61,6% de erro**, chegando a **`12,5%` em Calçados**), com **Spearman `r = 0,858`** (vs `0,197`) e **cobertura IQR de `53,7%`**. |
+- **Acervo Visual Unificado (`7.026` peças local | `1.000` peças otimizadas no Cloud):**
+  - **2.026 peças reais** coletadas eticamente de **8 vitrines brasileiras** (Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club e Yuool) com respeito auditado ao `robots.txt`, *rate limiting* e `BeautifulSoup4`;
+  - **5.000 peças balanceadas** incorporadas do dataset aberto `ashraq/fashion-product-images-small` (Hugging Face Parquet público), cobrindo com folga os 4 slots (`superior: 2.340`, `inferior: 1.886`, `calcado: 1.497`, `acessorio: 1.303`) e os 3 gêneros (`masculino`, `feminino`, `unissex`).
+- **Manequim Visual Estruturado em 4 Caixas (`src/app.py`):**
+  1. **Caixa 1 (Topo — largura total):** `1. PARTE SUPERIOR`
+  2. **Caixa 2 (Meio — largura total):** `2. PARTE INFERIOR`
+  3. **Caixa 3 (Base esquerda):** `3. CALÇADO`
+  4. **Caixa 4 (Base direita):** `4. ACESSÓRIO`
+  - A foto enviada pelo usuário (com **recorte interativo de margens**) é fixada com selo **`★ Sua Peça`** na caixa detectada automaticamente via **Fashion-CLIP zero-shot**;
+  - Cada uma das outras 3 caixas traz seletor individual **`Opção 1 / Opção 2 / Opção 3`** (diversidade MMR) para trocar uma peça mantendo o restante do manequim fixo;
+  - Exibe **paleta cromática harmonizada**, justificativa **"Por que este look funciona?"** e botão **"Baixar Card do Look (PNG)"** (`src/lookbook_card.py`).
+- **Busca Multimodal Composta (*Composed Image Retrieval* — Foto + Texto):**
+  - Direcionamento opcional em português (ex.: *"versão mais social"*, *"tons escuros e neutros"*, *"pegada esportiva academia"*) traduzido e fundido no espaço vetorial Fashion-CLIP: $\vec{v} = \text{norm}(\alpha \vec{v}_{\text{img}} + (1 - \alpha)\vec{v}_{\text{txt}})$.
+- **Foco 100% em Estilo & Deploy Gratuito (`< 1,8 MB` no Git):**
+  - Sem anúncios, preços comerciais ou links de venda no protagonismo do app;
+  - Todos os dados versionados em `data/processed/` somam apenas **`1,55 MB`** (`1.583 KB`), com miniaturas base64 compactas nas peças HF do pacote Cloud para garantir **0% de imagens quebradas** no Streamlit Community Cloud / Hugging Face Spaces.
 
 ---
 
-## 1. Catálogo Multi-Estilo, Preços Reais e Mosaico Visual (`01_eda.ipynb`)
+## 📊 Resultados do Benchmark Offline V2 (`7.026` peças)
 
-![Cobertura de Lojas, Categorias e Estilos](reports/figures/01_eda_distribuicao_lojas_categorias.png)
-![Faixas de Preço e Paleta Cromática Real](reports/figures/02_eda_precos_cores_estilos.png)
-![Mosaico Visual Real do Catálogo Coletado](reports/figures/03_eda_mosaico_catalogo_real.png)
+| Avaliação | Métrica / Comparação | Resultado V2 |
+|---|---|---|
+| **Retrieval sob Foto de Celular** (`n = 200`, 7k itens) | **Fashion-CLIP** vs Baseline HSV (`Recall@1`) | **`75,5%`** vs `8,5%` (**+67,0 p.p.** / 8,9×) |
+| **Retrieval Top-5** (`n = 200`, 7k itens) | **Fashion-CLIP** vs Baseline HSV (`Recall@5` / `Cat Prec@5`) | **`89,5%` / `93,2%`** vs `15,5%` / `42,8%` |
+| **Zero-Shot de Categoria (4×4)** | Acurácia geral sem rótulos treinados | **`90,5%`** (`96%` Superior e Calçado) |
+| **Impacto do Recorte Focado (`inferior`)** (`n = 80`) | Acurácia zero-shot: Sem Recorte → Com Recorte | `68,8%` → **`85,0%` (+16,25 p.p.)** |
+| **Busca Composta (Foto + Texto PT)** (`n = 60 × 4`) | Ganho médio de alinhamento à ocasião-alvo (`α = 0,65`) | **`+6,64%`** (pico **`+10,9%`** em *"tons escuros e neutros"*) |
+| **Manequim 4 Caixas nas 5 Ocasiões** (`n = 150`) | Preenchimento / Gênero / Harmonia Cor / Estilo | **`100%` / `100%` / `93,4%` / `95,8%`** |
 
----
-
-## 2. Benchmark de Retrieval, Preço Visual, Erros e Lookbooks (`02_model.ipynb`)
-
-### Comparativo sob Augmentations de Foto de Celular (`n = 160` queries)
-
-| Motor de Recuperação | Recall@1 | Recall@5 | MRR@5 | NDCG@5 | Category Precision@5 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Fashion-CLIP Visual (`ViT-B/32`) ★** | **88,1%** | **100,0%** | **0,9317** | **0,9490** | 92,0% |
-| **Híbrido (`CLIP + HSV + Cor/Categoria`)** | 81,9% | 98,1% | 0,8908 | 0,9140 | **92,6%** |
-| **Baseline Clássico (`Histograma HSV 96-d`)** | 30,0% | 46,9% | 0,3667 | 0,3922 | 46,0% |
-
-![Benchmark HSV vs Fashion-CLIP e Matriz Zero-Shot](reports/figures/04_eval_retrieval_hsv_vs_clip.png)
-![Inteligência de Preço Visual](reports/figures/05_eval_diagnostico_preco_vizinhos.png)
-![Análise Qualitativa de Acertos e Erros Visuais](reports/figures/06_eval_analise_erros_visuais.png)
-![Lookbooks Reais Gerados pelo Motor Complete o Look](reports/figures/07_lookbook_complete_o_look.png)
+### Evidências Visuais (`reports/figures/`)
+- **Benchmark Retrieval & Matriz Zero-Shot 4×4:** `reports/figures/04_eval_retrieval_hsv_vs_clip.png`
+- **Recorte Focado, Busca Foto + Texto e 5 Ocasiões:** `reports/figures/05_eval_recorte_foto_texto_ocasioes.png`
+- **Análise Visual de Acertos (CLIP vs HSV) e Erros:** `reports/figures/06_eval_analise_erros_visuais.png`
+- **Cards Oficiais do Manequim em 4 Caixas (PNG):** `reports/figures/07_lookbook_complete_o_look.png`
 
 ---
 
-## 3. Estrutura do Repositório e Governança (< 1,5 MB no Git)
+## 🗂️ Estrutura do Repositório
 
 ```text
 busca-visual-moda-webscraping/
-├── .github/workflows/ci.yml           # CI: pytest -v em Python 3.11 (imagens/catálogo sintéticos)
-├── data/
-│   ├── raw/                           # Ignorado no Git (thumbs 224x224 das 2.026 peças)
-│   └── processed/
-│       ├── catalogo_moda.parquet      # Catálogo tabular leve (394,8 KB) com URLs reais das fotos
-│       └── demo_embeddings_f16.npz    # Amostra balanceada 800 peças f16 (840,0 KB) p/ Cloud <10s
-├── notebooks/
-│   ├── 01_eda.ipynb                   # Auditoria do catálogo, preços, paleta e mosaico visual
-│   └── 02_model.ipynb                 # Benchmark HSV vs CLIP, preço visual, erros e Lookbooks
-├── reports/
-│   ├── figures/                       # 7 figuras executivas (01 a 07) incluindo Lookbooks reais
-│   ├── scraping_metadata.json         # Auditoria ética robots.txt e cobertura das lojas
-│   └── visual_eval_metrics.json       # Métricas offline de retrieval, zero-shot, preço e looks
 ├── src/
-│   ├── config.py                      # Caminhos portáteis pathlib, taxonomia e prompts zero-shot
-│   ├── scrape_catalog.py              # Web scraping ético (RobotFileParser + BS4 + paleta HSV)
-│   ├── embeddings.py                  # Fashion-CLIP ViT-B/32, baseline HSV, FAISS e pacote f16
-│   ├── recommender.py                 # Similaridade + Preço IQR + Complete o Look (MMR/cores/R$)
-│   ├── evaluate.py                    # Benchmark offline com simulação de foto de celular
-│   └── app.py                         # App Streamlit interativo com upload de foto (Deploy Ready)
-├── tests/
-│   └── test_pipeline.py               # Suíte pytest (portabilidade, BS4, paleta, preço, Look, app)
-├── DECISOES.md                        # Decisões técnicas e análise de erros
-├── PLANO_EXECUCAO.md                  # Escopo e critérios de aceite
-├── RELATORIO_ENTREGA.md               # Balanço final e roteiro de publicação/deploy
-└── requirements.txt                   # Dependências fixadas (Python 3.11)
+│   ├── config.py             # Caminhos portáteis, taxonomia 4 Caixas, 5 Ocasiões e glossário PT->EN
+│   ├── scrape_catalog.py     # Web scraping ético (robots.txt, rate limit, retry, BeautifulSoup4)
+│   ├── expand_catalog.py     # Conector Hugging Face (5.000 peças balanceadas -> 7.026 unificadas)
+│   ├── embeddings.py         # Fashion-CLIP incremental, composição Foto+Texto, FAISS e pacote Cloud
+│   ├── recommender.py        # Personal Stylist V2 (ocasiões, gênero, 4 harmonias, MMR, explicação)
+│   ├── lookbook_card.py      # Recorte de margens, loader resiliente e gerador de Card PNG 4 Caixas
+│   ├── evaluate.py           # Benchmark offline V2 (7k itens, crop, Foto+Texto e 5 ocasiões)
+│   └── app.py                # App interativo Streamlit (Manequim em 4 Caixas + Download PNG)
+├── notebooks/
+│   ├── 01_eda.ipynb          # EDA do catálogo real brasileiro coletado via web scraping
+│   └── 02_model.ipynb        # Avaliação V2 (7.026 peças) + geração das Figuras 04–07
+├── data/processed/           # Versionado (< 1,8 MB): catalogo_moda + catalogo_cloud + demo_embeddings_f16
+├── reports/                  # Metadados de coleta/expansão, métricas JSON e figuras 01–07
+├── tests/test_pipeline.py    # Testes automatizados (5/5 PASS)
+├── DECISOES.md               # Decisões técnicas, achados empíricos e Roadmap de Evolução Futura
+└── RELATORIO_ENTREGA.md      # Relatório final consolidado da entrega V2
 ```
 
 ---
 
-## 4. Como Executar Localmente e Fazer Deploy Gratuito
+## 🚀 Como Executar Localmente
 
-### Execução Local
-```bash
-git clone https://github.com/tiago-kv/busca-visual-moda-webscraping.git
-cd busca-visual-moda-webscraping
+```powershell
+# 1. Crie e ative o ambiente virtual isolado (Python 3.11)
 python -m venv .venv
-
-# Windows (PowerShell)
 .\.venv\Scripts\Activate.ps1
-# Linux / macOS
-# source .venv/bin/activate
-
 pip install -r requirements.txt
 
-# (Opcional) Re-executar coleta completa e re-indexar todas as 2.026 peças em FAISS local
-python -m src.scrape_catalog --force
+# 2. (Opcional) Reconstruir catálogo expandido (7.026 peças) + índice FAISS local
+python -m src.expand_catalog
 python -m src.embeddings
-python -m src.evaluate
 
-# Rodar testes automatizados (sem rede, < 10s)
-pytest -v
-
-# Iniciar o App Interativo com Upload de Foto
+# 3. Rodar o Consultor de Estilo Visual (funciona imediato com o pacote Cloud ou base completa 7k)
 streamlit run src/app.py
+
+# 4. Rodar avaliação offline V2 e testes automatizados
+python -m src.evaluate
+pytest -v
 ```
 
-### Deploy Gratuito no Streamlit Community Cloud
-1. Publique o repositório em `tiago-kv/busca-visual-moda-webscraping`.
-2. Acesse **[share.streamlit.io](https://share.streamlit.io)** → **New app**:
-   - **Repository:** `tiago-kv/busca-visual-moda-webscraping`
-   - **Branch:** `main`
-   - **Main file path:** `src/app.py`
-3. Clique em **Deploy** — o app sobe em `< 10s` usando o pacote leve `demo_embeddings_f16.npz` (`840 KB`, 800 peças balanceadas nas 8 lojas) e exibe as fotos reais direto das URLs das lojas!
+> **Deploy gratuito (Streamlit Community Cloud / Hugging Face Spaces):** aponte o entrypoint para `src/app.py`. O app inicia em menos de 10 segundos usando o pacote balanceado de `1.000` peças (`1,55 MB` no Git) com 0% de imagens quebradas. Consulte [DECISOES.md](DECISOES.md) para detalhes de arquitetura e o **Roadmap de Evolução Futura**.

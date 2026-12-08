@@ -1,1084 +1,199 @@
 {
+  "versao": "V2_Personal_Stylist_Visual",
   "protocolo": {
-    "n_queries_augmentadas_celular": 160,
-    "n_itens_catalogo": 2026,
-    "source_mode": "full_local"
+    "n_queries_augmentadas_celular": 200,
+    "n_itens_catalogo": 7026,
+    "pecas_webscraping_br": 2026,
+    "pecas_hf_fashion": 5000,
+    "source_mode": "full_local_expanded"
   },
   "retrieval_benchmark": [
     {
       "modo": "hsv",
-      "recall_at_1": 0.3,
-      "recall_at_5": 0.4688,
-      "mrr_at_5": 0.3667,
-      "ndcg_at_5": 0.3922,
-      "category_precision_at_5": 0.46
+      "recall_at_1": 0.085,
+      "recall_at_5": 0.155,
+      "mrr_at_5": 0.1087,
+      "ndcg_at_5": 0.1201,
+      "category_precision_at_5": 0.428
     },
     {
       "modo": "clip",
-      "recall_at_1": 0.8812,
-      "recall_at_5": 1.0,
-      "mrr_at_5": 0.9317,
-      "ndcg_at_5": 0.949,
-      "category_precision_at_5": 0.92
+      "recall_at_1": 0.755,
+      "recall_at_5": 0.895,
+      "mrr_at_5": 0.8113,
+      "ndcg_at_5": 0.8324,
+      "category_precision_at_5": 0.932
     },
     {
       "modo": "hybrid",
-      "recall_at_1": 0.8187,
-      "recall_at_5": 0.9812,
-      "mrr_at_5": 0.8908,
-      "ndcg_at_5": 0.914,
-      "category_precision_at_5": 0.9262
+      "recall_at_1": 0.575,
+      "recall_at_5": 0.76,
+      "mrr_at_5": 0.6417,
+      "ndcg_at_5": 0.6711,
+      "category_precision_at_5": 0.928
     }
   ],
   "zero_shot_categoria": {
-    "acuracia_geral": 0.9,
+    "acuracia_geral": 0.905,
     "matriz_confusao": {
       "superior": {
-        "superior": 39,
-        "inferior": 0,
+        "superior": 48,
+        "inferior": 2,
         "calcado": 0,
-        "acessorio": 1
+        "acessorio": 0
       },
       "inferior": {
-        "superior": 10,
-        "inferior": 30,
+        "superior": 5,
+        "inferior": 45,
         "calcado": 0,
         "acessorio": 0
       },
       "calcado": {
         "superior": 1,
         "inferior": 0,
-        "calcado": 39,
-        "acessorio": 0
+        "calcado": 48,
+        "acessorio": 1
       },
       "acessorio": {
-        "superior": 4,
-        "inferior": 0,
-        "calcado": 0,
-        "acessorio": 36
+        "superior": 5,
+        "inferior": 1,
+        "calcado": 4,
+        "acessorio": 40
       }
     }
   },
-  "price_intelligence": {
-    "n_avaliados": 300,
-    "mdape_visual_clip_pct": 21.77,
-    "mdape_baseline_categoria_pct": 56.74,
-    "spearman_r_visual": 0.8579,
-    "spearman_r_baseline": 0.1969,
-    "cobertura_iqr_pct": 53.67,
-    "por_categoria": [
-      {
-        "categoria": "superior",
-        "n": 117,
-        "mdape_visual_pct": 23.08,
-        "mdape_baseline_cat_pct": 62.85
-      },
-      {
-        "categoria": "inferior",
-        "n": 101,
-        "mdape_visual_pct": 27.55,
-        "mdape_baseline_cat_pct": 61.07
-      },
-      {
-        "categoria": "calcado",
-        "n": 44,
-        "mdape_visual_pct": 12.51,
-        "mdape_baseline_cat_pct": 33.42
-      },
-      {
-        "categoria": "acessorio",
-        "n": 38,
-        "mdape_visual_pct": 18.23,
-        "mdape_baseline_cat_pct": 35.18
-      }
-    ],
-    "amostra_pontos": [
-      {
-        "categoria": "acessorio",
-        "preco_real": 995.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 429.0,
-        "mediana_visual": 206.75
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 319.99,
-        "mediana_visual": 259.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 139.99,
-        "mediana_visual": 139.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 400.0,
-        "mediana_visual": 404.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 109.99,
-        "mediana_visual": 159.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 549.0,
-        "mediana_visual": 499.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 459.0,
-        "mediana_visual": 459.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 149.99,
-        "mediana_visual": 224.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 159.99,
-        "mediana_visual": 144.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 824.22,
-        "mediana_visual": 689.45
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 189.99,
-        "mediana_visual": 234.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 644.22,
-        "mediana_visual": 459.68
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 89.99,
-        "mediana_visual": 124.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 439.9,
-        "mediana_visual": 419.45
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 19.0,
-        "mediana_visual": 19.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 99.99,
-        "mediana_visual": 174.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 269.99,
-        "mediana_visual": 313.45
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 895.0,
-        "mediana_visual": 895.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 199.99,
-        "mediana_visual": 269.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 239.99,
-        "mediana_visual": 209.44
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 109.0,
-        "mediana_visual": 104.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 625.1,
-        "mediana_visual": 629.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 567.56,
-        "mediana_visual": 492.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 89.99,
-        "mediana_visual": 163.2
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 198.0,
-        "mediana_visual": 191.2
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 19.0,
-        "mediana_visual": 19.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 645.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 399.0,
-        "mediana_visual": 448.9
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 287.0,
-        "mediana_visual": 299.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 139.99,
-        "mediana_visual": 134.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 191.2,
-        "mediana_visual": 174.8
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 1155.53,
-        "mediana_visual": 602.84
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 731.28,
-        "mediana_visual": 552.6
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 649.9,
-        "mediana_visual": 814.0
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 261.9,
-        "mediana_visual": 358.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 164.5,
-        "mediana_visual": 174.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 349.0,
-        "mediana_visual": 164.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 289.0,
-        "mediana_visual": 619.25
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 179.99,
-        "mediana_visual": 194.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 389.9,
-        "mediana_visual": 354.45
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 189.99,
-        "mediana_visual": 179.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 99.99,
-        "mediana_visual": 99.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 369.0,
-        "mediana_visual": 269.94
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 429.0,
-        "mediana_visual": 404.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 119.99,
-        "mediana_visual": 129.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 544.0,
-        "mediana_visual": 544.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 1352.86,
-        "mediana_visual": 757.61
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 1180.08,
-        "mediana_visual": 764.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 246.4,
-        "mediana_visual": 340.55
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 119.0,
-        "mediana_visual": 169.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 89.99,
-        "mediana_visual": 94.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 1100.25,
-        "mediana_visual": 1047.85
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 89.99,
-        "mediana_visual": 319.9
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 129.99,
-        "mediana_visual": 154.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 379.0,
-        "mediana_visual": 361.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 99.0,
-        "mediana_visual": 109.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 139.99,
-        "mediana_visual": 139.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 139.99,
-        "mediana_visual": 134.94
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 149.0,
-        "mediana_visual": 548.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 759.0,
-        "mediana_visual": 629.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 995.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 379.0,
-        "mediana_visual": 429.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 239.99,
-        "mediana_visual": 314.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 164.5,
-        "mediana_visual": 286.75
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 169.0,
-        "mediana_visual": 139.5
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 129.99,
-        "mediana_visual": 319.9
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 229.9,
-        "mediana_visual": 459.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 259.0,
-        "mediana_visual": 140.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 1298.0,
-        "mediana_visual": 251.75
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 645.0,
-        "mediana_visual": 995.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 129.99,
-        "mediana_visual": 129.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 359.0,
-        "mediana_visual": 414.45
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 899.0,
-        "mediana_visual": 523.9
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 699.0,
-        "mediana_visual": 459.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 1599.0,
-        "mediana_visual": 489.0
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 169.99,
-        "mediana_visual": 204.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 89.99,
-        "mediana_visual": 94.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 170.0,
-        "mediana_visual": 299.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 995.0,
-        "mediana_visual": 995.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 467.9,
-        "mediana_visual": 899.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 209.9,
-        "mediana_visual": 239.45
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 169.0,
-        "mediana_visual": 102.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 149.0,
-        "mediana_visual": 198.6
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 239.99,
-        "mediana_visual": 179.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 169.99,
-        "mediana_visual": 194.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 259.0,
-        "mediana_visual": 224.1
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 895.0,
-        "mediana_visual": 995.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 149.0,
-        "mediana_visual": 264.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 129.99,
-        "mediana_visual": 353.94
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 300.0,
-        "mediana_visual": 795.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 1999.0,
-        "mediana_visual": 1324.45
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 236.9,
-        "mediana_visual": 293.0
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 258.0,
-        "mediana_visual": 253.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 124.5,
-        "mediana_visual": 170.8
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 119.99,
-        "mediana_visual": 124.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 219.0,
-        "mediana_visual": 178.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 89.99,
-        "mediana_visual": 89.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 149.99,
-        "mediana_visual": 149.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 199.99,
-        "mediana_visual": 219.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 699.0,
-        "mediana_visual": 449.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 174.5,
-        "mediana_visual": 227.25
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 59.99,
-        "mediana_visual": 129.94
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 645.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 337.9,
-        "mediana_visual": 814.41
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 795.0,
-        "mediana_visual": 995.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 189.5,
-        "mediana_visual": 199.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 1999.0,
-        "mediana_visual": 1999.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 136.95,
-        "mediana_visual": 129.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 89.99,
-        "mediana_visual": 134.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 999.0,
-        "mediana_visual": 799.0
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 294.9,
-        "mediana_visual": 799.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 99.99,
-        "mediana_visual": 149.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 109.99,
-        "mediana_visual": 224.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 1312.08,
-        "mediana_visual": 830.53
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 89.99,
-        "mediana_visual": 89.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 199.99,
-        "mediana_visual": 174.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 279.0,
-        "mediana_visual": 369.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 79.99,
-        "mediana_visual": 219.94
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 995.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 74.0,
-        "mediana_visual": 105.5
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 339.0,
-        "mediana_visual": 208.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 139.0,
-        "mediana_visual": 105.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 89.99,
-        "mediana_visual": 184.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 899.0,
-        "mediana_visual": 899.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 85.0,
-        "mediana_visual": 194.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 899.0,
-        "mediana_visual": 897.61
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 576.97,
-        "mediana_visual": 405.8
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 149.99,
-        "mediana_visual": 129.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 559.0,
-        "mediana_visual": 899.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 799.0,
-        "mediana_visual": 429.9
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 842.22,
-        "mediana_visual": 899.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 298.8,
-        "mediana_visual": 379.99
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 147.9,
-        "mediana_visual": 169.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 799.0,
-        "mediana_visual": 724.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 519.9,
-        "mediana_visual": 359.45
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 248.98,
-        "mediana_visual": 405.8
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 139.99,
-        "mediana_visual": 99.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 299.0,
-        "mediana_visual": 799.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 359.0,
-        "mediana_visual": 579.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 769.0,
-        "mediana_visual": 533.45
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 448.9,
-        "mediana_visual": 349.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 239.9,
-        "mediana_visual": 449.45
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 399.0,
-        "mediana_visual": 449.45
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 99.99,
-        "mediana_visual": 114.99
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 249.99,
-        "mediana_visual": 199.99
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 159.99,
-        "mediana_visual": 154.99
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 645.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 298.0,
-        "mediana_visual": 219.1
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 109.99,
-        "mediana_visual": 201.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 1148.86,
-        "mediana_visual": 1050.46
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 998.0,
-        "mediana_visual": 351.75
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 645.0,
-        "mediana_visual": 720.0
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 599.0,
-        "mediana_visual": 544.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 645.0,
-        "mediana_visual": 645.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 398.4,
-        "mediana_visual": 339.39
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 99.99,
-        "mediana_visual": 129.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 549.0,
-        "mediana_visual": 469.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 545.0,
-        "mediana_visual": 429.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 99.99,
-        "mediana_visual": 264.94
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 457.2,
-        "mediana_visual": 585.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 99.99,
-        "mediana_visual": 579.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 899.9,
-        "mediana_visual": 869.9
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 199.99,
-        "mediana_visual": 234.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 109.99,
-        "mediana_visual": 139.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 499.0,
-        "mediana_visual": 499.0
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 169.99,
-        "mediana_visual": 169.99
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 83.0,
-        "mediana_visual": 132.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 899.0,
-        "mediana_visual": 779.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 109.99,
-        "mediana_visual": 129.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 229.0,
-        "mediana_visual": 328.5
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 189.99,
-        "mediana_visual": 184.99
-      },
-      {
-        "categoria": "acessorio",
-        "preco_real": 995.0,
-        "mediana_visual": 820.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 439.9,
-        "mediana_visual": 749.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 239.99,
-        "mediana_visual": 157.25
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 699.0,
-        "mediana_visual": 374.45
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 139.99,
-        "mediana_visual": 134.99
-      },
-      {
-        "categoria": "calcado",
-        "preco_real": 19.0,
-        "mediana_visual": 19.0
-      },
-      {
-        "categoria": "inferior",
-        "preco_real": 659.0,
-        "mediana_visual": 784.0
-      },
-      {
-        "categoria": "superior",
-        "preco_real": 189.99,
-        "mediana_visual": 464.94
+  "impacto_recorte_inferior": {
+    "n_avaliados_inferior_br": 80,
+    "acuracia_sem_recorte_pct": 68.75,
+    "acuracia_com_recorte_focado_pct": 85.0,
+    "ganho_pp": 16.25
+  },
+  "busca_composta_foto_texto": {
+    "n_queries_por_diretiva": 60,
+    "alpha_padrao": 0.65,
+    "ganho_medio_alinhamento_pct": 6.64,
+    "por_diretiva": [
+      {
+        "ajuste_texto_pt": "versão mais social",
+        "ocasiao_alvo": "trabalho_esporte_fino",
+        "alinhamento_so_foto": 0.1723,
+        "alinhamento_foto_mais_texto": 0.1807,
+        "ganho_relativo_pct": 4.83
+      },
+      {
+        "ajuste_texto_pt": "tons escuros e neutros",
+        "ocasiao_alvo": "noite_urbano",
+        "alinhamento_so_foto": 0.135,
+        "alinhamento_foto_mais_texto": 0.1497,
+        "ganho_relativo_pct": 10.88
+      },
+      {
+        "ajuste_texto_pt": "pegada esportiva academia",
+        "ocasiao_alvo": "esportivo_academia",
+        "alinhamento_so_foto": 0.1917,
+        "alinhamento_foto_mais_texto": 0.1993,
+        "ganho_relativo_pct": 4.01
+      },
+      {
+        "ajuste_texto_pt": "leve para verão praia",
+        "ocasiao_alvo": "verao_resort",
+        "alinhamento_so_foto": 0.1232,
+        "alinhamento_foto_mais_texto": 0.1316,
+        "ganho_relativo_pct": 6.85
       }
     ]
   },
-  "complete_the_look_coherence": {
-    "n_looks_avaliados": 120,
-    "preenchimento_3_slots_pct": 100.0,
+  "manequim_4_caixas_qualidade": {
+    "n_looks_avaliados": 150,
+    "preenchimento_4_caixas_pct": 100.0,
     "coerencia_genero_pct": 100.0,
-    "harmonia_cromatica_media": 0.9338,
-    "coerencia_estilo_media": 0.9723,
-    "diversidade_multi_loja_pct": 62.5,
-    "preco_mediano_complemento_brl": 1212.9
+    "harmonia_cromatica_media": 0.9339,
+    "coerencia_estilo_media": 0.9576,
+    "coerencia_ocasiao_media": 0.7561,
+    "diversidade_multi_acervo_pct": 28.0,
+    "coerencia_por_ocasiao": {
+      "casual_dia": 0.7659,
+      "trabalho_esporte_fino": 0.7425,
+      "esportivo_academia": 0.7091,
+      "noite_urbano": 0.763,
+      "verao_resort": 0.8
+    }
   },
   "casos_visuais": {
     "clip_venceu_hsv": [
       {
-        "query_item_id": "farm_5b30e0499d83",
+        "query_item_id": "farm_826aba68cd11",
         "categoria": "acessorio",
-        "hsv_top1_id": "farm_cd5ac4a0ad1c",
-        "clip_top1_id": "farm_5b30e0499d83"
+        "hsv_top1_id": "hf_2610",
+        "clip_top1_id": "farm_826aba68cd11"
       },
       {
-        "query_item_id": "farm_7d24218a7f15",
-        "categoria": "acessorio",
-        "hsv_top1_id": "zere_991c5a83ee72",
-        "clip_top1_id": "farm_7d24218a7f15"
-      },
-      {
-        "query_item_id": "farm_19beb512269e",
-        "categoria": "calcado",
-        "hsv_top1_id": "zere_7a1e62248469",
-        "clip_top1_id": "farm_19beb512269e"
-      },
-      {
-        "query_item_id": "farm_966467eecbd2",
-        "categoria": "calcado",
-        "hsv_top1_id": "heri_4198d99c6412",
-        "clip_top1_id": "farm_966467eecbd2"
-      },
-      {
-        "query_item_id": "farm_e3257261d689",
-        "categoria": "calcado",
-        "hsv_top1_id": "zere_7c4105c5f445",
-        "clip_top1_id": "farm_e3257261d689"
-      },
-      {
-        "query_item_id": "farm_03e5b77b9329",
+        "query_item_id": "farm_1d791ed1f917",
         "categoria": "inferior",
-        "hsv_top1_id": "heri_2b921d86dc95",
-        "clip_top1_id": "farm_03e5b77b9329"
+        "hsv_top1_id": "farm_e10876180efd",
+        "clip_top1_id": "farm_1d791ed1f917"
+      },
+      {
+        "query_item_id": "farm_84c4e82f0601",
+        "categoria": "inferior",
+        "hsv_top1_id": "farm_8717146e8d19",
+        "clip_top1_id": "farm_84c4e82f0601"
+      },
+      {
+        "query_item_id": "heri_0d20321665a8",
+        "categoria": "inferior",
+        "hsv_top1_id": "zere_9166cebea018",
+        "clip_top1_id": "heri_0d20321665a8"
+      },
+      {
+        "query_item_id": "heri_6e1075b24592",
+        "categoria": "inferior",
+        "hsv_top1_id": "mini_4ec016ed8344",
+        "clip_top1_id": "heri_6e1075b24592"
+      },
+      {
+        "query_item_id": "heri_a69ae8f6d797",
+        "categoria": "inferior",
+        "hsv_top1_id": "heri_a07a8ceada44",
+        "clip_top1_id": "heri_a69ae8f6d797"
       }
     ],
     "erros_clip_top1": [
       {
-        "query_item_id": "farm_2f4a5565a3b5",
+        "query_item_id": "heri_a90cfac418a6",
         "categoria": "inferior",
-        "hsv_top1_id": "farm_2f4a5565a3b5",
-        "clip_top1_id": "farm_5fcd29c983ac"
+        "hsv_top1_id": "farm_70c98b999952",
+        "clip_top1_id": "hf_19956"
       },
       {
-        "query_item_id": "farm_9d7485651496",
+        "query_item_id": "insi_92cda2a46dfb",
         "categoria": "inferior",
-        "hsv_top1_id": "farm_f3db04e49a0f",
-        "clip_top1_id": "farm_f3db04e49a0f"
+        "hsv_top1_id": "heri_70f80af392da",
+        "clip_top1_id": "insi_66163863028c"
       },
       {
-        "query_item_id": "heri_572ee27e0802",
+        "query_item_id": "insi_aaa4580a7d92",
         "categoria": "superior",
-        "hsv_top1_id": "zere_007c4fe8ed03",
-        "clip_top1_id": "mini_f4cb2e8b63d8"
+        "hsv_top1_id": "insi_aaa4580a7d92",
+        "clip_top1_id": "insi_ad24fcf7fb0d"
       },
       {
-        "query_item_id": "insi_2876a8c0557c",
-        "categoria": "superior",
-        "hsv_top1_id": "insi_ddffdbf95760",
-        "clip_top1_id": "insi_74f5f5585e59"
+        "query_item_id": "mini_ed6249fda5cb",
+        "categoria": "inferior",
+        "hsv_top1_id": "mini_8ea759e38e95",
+        "clip_top1_id": "mini_8ea759e38e95"
       },
       {
-        "query_item_id": "insi_30edd9a2e5bf",
+        "query_item_id": "mini_8381a3aa4602",
         "categoria": "superior",
-        "hsv_top1_id": "insi_30edd9a2e5bf",
-        "clip_top1_id": "insi_d85556ad310d"
+        "hsv_top1_id": "mini_89b7dd27f359",
+        "clip_top1_id": "mini_66f9647e2345"
       },
       {
-        "query_item_id": "insi_4fc4733e2aff",
+        "query_item_id": "olym_ee6b6f7e0c29",
         "categoria": "superior",
-        "hsv_top1_id": "farm_c97d7c8d0d9a",
-        "clip_top1_id": "insi_88d9575910c7"
+        "hsv_top1_id": "rese_44480a946424",
+        "clip_top1_id": "olym_841879711157"
       }
     ]
   }
