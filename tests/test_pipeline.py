@@ -225,6 +225,72 @@ def test_visual_quality_gate_auto_trim_and_display_eligible_filter() -> None:
     assert "i1" not in inf_ids
 
 
+def test_diversity_mmr_5_options_pagination_and_accessory_hygiene() -> None:
+    """Valida 5 opções diversas por caixa (MMR multi-atributo), paginação sem repetição e higiene de Acessório."""
+    rng = np.random.default_rng(99)
+    rows = [
+        ("q_sup", "webscraping_br", "Aramis", "Camisa Social Branca", "superior", "camisa", "masculino", "alfaiataria_social", "trabalho_esporte_fino", "branco", 299.0),
+        # 6 calçados variados (subcategorias, cores e marcas distintas)
+        ("sh1", "webscraping_br", "Democrata", "Sapato Social Preto", "calcado", "sapato", "masculino", "alfaiataria_social", "trabalho_esporte_fino", "preto", 399.0),
+        ("sh2", "webscraping_br", "Reserva", "Mocassim Couro Marrom", "calcado", "mocassim", "masculino", "smart_casual", "trabalho_esporte_fino", "marrom_caramelo", 499.0),
+        ("sh3", "webscraping_br", "Yuool", "Tenis Minimalista Branco", "calcado", "tenis", "unissex", "minimalista_tech", "casual_dia", "branco", 499.0),
+        ("sh4", "hf_fashion_hd", "Acervo Editorial HD (HF)", "Chelsea Leather Boot", "calcado", "bota", "masculino", "smart_casual", "noite_urbano", "cinza", 0.0),
+        ("sh5", "webscraping_br", "Osklen", "Slip On Azul Marinho", "calcado", "slip_on", "unissex", "minimalista_tech", "casual_dia", "azul_marinho", 599.0),
+        ("sh6", "webscraping_br", "Olympikus", "Tenis Running Preto", "calcado", "tenis", "unissex", "esportivo", "esportivo_academia", "preto", 299.0),
+        # Acessórios incluindo micro-ruído 'Cordinha Para Oculos' (deve ser filtrado!)
+        ("ac1", "webscraping_br", "Chilli Beans", "Cordinha Para Oculos Preta", "acessorio", "oculos", "unissex", "smart_casual", "casual_dia", "preto", 49.0),
+        ("ac2", "webscraping_br", "Zerezes", "Oculos de Sol Preto", "acessorio", "oculos", "unissex", "smart_casual", "casual_dia", "preto", 599.0),
+        ("ac3", "webscraping_br", "Aramis", "Cinto Couro Marrom", "acessorio", "cinto", "masculino", "alfaiataria_social", "trabalho_esporte_fino", "marrom_caramelo", 199.0),
+        ("ac4", "hf_fashion_hd", "Acervo Editorial HD (HF)", "Classic Silver Watch", "acessorio", "watches", "masculino", "alfaiataria_social", "trabalho_esporte_fino", "cinza", 0.0),
+        ("ac5", "webscraping_br", "Osklen", "Mochila Couro Preta", "acessorio", "mochila", "unissex", "minimalista_tech", "trabalho_esporte_fino", "preto", 699.0),
+        ("ac6", "webscraping_br", "Democrata", "Carteira Couro Caramelo", "acessorio", "carteira", "masculino", "smart_casual", "trabalho_esporte_fino", "marrom_caramelo", 149.0),
+        ("in1", "webscraping_br", "Aramis", "Calca Chino Bege", "inferior", "calca", "masculino", "alfaiataria_social", "trabalho_esporte_fino", "bege_nude", 399.0),
+    ]
+    df = pd.DataFrame(
+        rows,
+        columns=["item_id", "fonte_dados", "loja", "titulo", "categoria", "subcategoria", "genero_alvo", "estilo", "ocasiao_base", "cor_dominante", "preco_brl"],
+    )
+    df["hex_dominante"] = "#1e293b"
+    df["paleta_hex"] = "#1e293b"
+    df["url_produto"] = ""
+    df["url_imagem"] = ""
+    df["thumb_relpath"] = ""
+    df["img_b64"] = ""
+    df["display_eligible"] = True
+
+    embs = rng.normal(0, 1, (len(df), 64)).astype(np.float32)
+    rec = FashionVisualRecommender(df, embs, compatibility_scorer=None)
+
+    look_1 = rec.complete_the_look(
+        query_clip_vec=rec.clip_embs[0],
+        query_category="superior",
+        query_gender="masculino",
+        n_alternatives=5,
+        lambda_mmr=0.58,
+        exclude_item_id="q_sup",
+    )
+    shoes_1 = look_1["alternativas_por_categoria"]["calcado"]
+    assert len(shoes_1) == 5
+    # Deve trazer >= 4 subcategorias distintas e >= 4 marcas distintas nas 5 opções!
+    assert len({s["subcategoria"] for s in shoes_1}) >= 4
+    assert len({s["loja"] for s in shoes_1}) >= 4
+
+    # Micro-ruído 'Cordinha Para Oculos' não deve entrar quando há 5 acessórios genuínos
+    acc_ids = [a["item_id"] for a in look_1["alternativas_por_categoria"]["acessorio"]]
+    assert "ac1" not in acc_ids
+
+    # Paginação ("Ver outras opções"): excluindo sh1..sh5 deve trazer sh6 no topo!
+    look_2 = rec.complete_the_look(
+        query_clip_vec=rec.clip_embs[0],
+        query_category="superior",
+        query_gender="masculino",
+        n_alternatives=1,
+        exclude_item_id="q_sup",
+        exclude_item_ids={s["item_id"] for s in shoes_1},
+    )
+    assert look_2["alternativas_por_categoria"]["calcado"][0]["item_id"] == "sh6"
+
+
 def test_streamlit_app_headless_import() -> None:
     """Valida importação limpa do src/app.py V3 sem iniciar servidor."""
     app_mod = importlib.import_module("src.app")

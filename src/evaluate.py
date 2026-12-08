@@ -265,6 +265,7 @@ def run_visual_evaluation(
     occ_neg_vecs = {occ: clip_emb.get_occasion_negative_embedding(occ) for occ in OCCASIONS}
 
     slot_fill, gender_ok, harmonies, styles_coh, occ_coh, pv_coh, multi_source, cross_br_hf = [], [], [], [], [], [], [], []
+    sub_divs, col_divs, store_divs = [], [], []
     per_occ_stats: dict[str, list[float]] = {occ: [] for occ in OCCASIONS}
 
     for k_i, idx in enumerate(look_indices):
@@ -282,6 +283,7 @@ def run_visual_evaluation(
             occasion=occ_key,
             occasion_vec=occ_pos_vecs[occ_key],
             occasion_neg_vec=occ_neg_vecs[occ_key],
+            n_alternatives=5,
             exclude_item_id=str(row["item_id"]),
         )
         lp = look["look_principal"]
@@ -290,6 +292,9 @@ def run_visual_evaluation(
         styles_coh.append(look["coerencia_estilo_media"])
         occ_coh.append(look["coerencia_ocasiao_media"])
         pv_coh.append(look["compatibilidade_polyvore_media"])
+        sub_divs.append(look["media_subcategorias_distintas_por_caixa"])
+        col_divs.append(look["media_cores_distintas_por_caixa"])
+        store_divs.append(look["media_marcas_distintas_por_caixa"])
         per_occ_stats[occ_key].append(look["coerencia_ocasiao_media"])
 
         allowed = (
@@ -315,6 +320,10 @@ def run_visual_evaluation(
         "compatibilidade_polyvore_media": round(float(np.mean(pv_coh)), 4),
         "diversidade_multi_acervo_pct": round(float(np.mean(multi_source)) * 100.0, 2),
         "combinacao_br_mais_hf_pct": round(float(np.mean(cross_br_hf)) * 100.0, 2),
+        "opcoes_por_caixa": 5,
+        "media_subcategorias_distintas_nas_5_opcoes": round(float(np.mean(sub_divs)), 2),
+        "media_cores_distintas_nas_5_opcoes": round(float(np.mean(col_divs)), 2),
+        "media_marcas_distintas_nas_5_opcoes": round(float(np.mean(store_divs)), 2),
         "coerencia_por_ocasiao": {
             occ: round(float(np.mean(vals)), 4) for occ, vals in per_occ_stats.items() if vals
         },

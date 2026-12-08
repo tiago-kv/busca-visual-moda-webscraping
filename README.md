@@ -1,6 +1,6 @@
 # 🧥 Consultor de Estilo Visual — Vitrine 100% HD & Personal Stylist Multimodal (V4)
 
-Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** com **Vitrine 100% HD (`6.349` peças = 18 marcas brasileiras editoriais + Hugging Face `900×1200 px`)**, **Visual Quality Gate + Auto-Trim Editorial**, **Fashion-CLIP (`ViT-B/32`)**, **Scorer Neural Siamês treinado no Polyvore Outfits (`72 KB`)**, **Prompt Ensembles + Negative Prompting**, **Máscara de Cor YCbCr**, **Recorte Arrastável**, **Trava Multi-Peça** e **Card Visual PNG HD**.
+Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** com **Vitrine 100% HD (`10.361` peças = 18 marcas brasileiras editoriais + 4 shards Hugging Face `900×1200 px`, 90 subcategorias)**, **5 opções diversas por caixa (MMR multi-atributo) + paginação "Ver outras opções"**, **Visual Quality Gate + Auto-Trim Editorial**, **Fashion-CLIP (`ViT-B/32`)**, **Scorer Neural Siamês Polyvore (`72 KB`)**, **Máscara de Cor YCbCr**, **Recorte Arrastável**, **Trava Multi-Peça** e **Card Visual PNG HD**.
 
 ---
 
@@ -8,7 +8,7 @@ Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** co
 
 - **Vitrine 100% HD (`display_eligible = True` — zero fotos `60×80` borradas na tela):**
   - **5.017 peças reais HD** coletadas eticamente (com auditoria `robots.txt`) em **18 marcas brasileiras editoriais**: *Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club, Yuool, Osklen, Aramis, Dudalina, Le Lis, John John, Track&Field, Democrata, Santa Lolla, Constance e Chilli Beans*;
-  - **1.332 peças HD (`900×1200 px`)** do dataset aberto `benitomartin/fashion-product-images-small-900x1200` (substituindo o antigo `60×80 px`);
+  - **5.344 peças HD (`900×1200 px`)** dos shards `0..3` de `benitomartin/fashion-product-images-small-900x1200` (reforçando *Acessório*, *Calçado* e *Inferior* → **`10.361` peças 100% HD** em **90 subcategorias distintas**);
   - **Visual Quality Gate + Auto-Trim Editorial (`src/image_quality.py`):** valida resolução nativa `≥ 360 px` e nitidez (Laplaciano) e remove bordas brancas excessivas para cada peça preencher o Manequim com padrão de revista editorial;
   - **Cloud 100% HD (`1,60 MB` no Git):** `1.000` peças balanceadas nas **18 marcas brasileiras** carregadas em HD direto de CDNs HTTPS (zero base64 borrado `96×96`).
 - **Scorer Neural Siamês treinado no Polyvore Outfits (`src/compatibility_model.py`):**
@@ -17,21 +17,21 @@ Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** co
   1. `1. PARTE SUPERIOR` (Topo — largura total)
   2. `2. PARTE INFERIOR` (Meio — largura total)
   3. `3. CALÇADO` (Base esquerda) | `4. ACESSÓRIO` (Base direita)
-  - Envio de **1 ou 2 peças próprias**, **recorte arrastável (`streamlit-cropper`)** + **Isolar peça (remover fundo)**, **🔒 Travar** qualquer caixa para **Re-harmonizar o restante**, troca `Opção 1 / 2 / 3`, busca **Foto + Texto**, explicação **"Por que este look funciona?"** e download do **Card PNG HD**.
+  - Envio de **1 ou 2 peças próprias**, **recorte arrastável (`streamlit-cropper`)** + **Isolar peça**, **🔒 Travar** qualquer caixa para **Re-harmonizar**, **5 opções diversas (`Op. 1`–`Op. 5`)** com seletor de variedade + botão **"🔄 Ver outras opções"**, busca **Foto + Texto**, explicação **"Por que este look funciona?"** e download do **Card PNG HD**.
 
 ---
 
-## 📊 Resultados do Benchmark Offline V4 (`6.349` peças 100% HD + Polyvore)
+## 📊 Resultados do Benchmark Offline V4.1 (`10.361` peças 100% HD + Polyvore)
 
-| Avaliação | Comparação / Protocolo | Resultado V4 HD |
+| Avaliação | Comparação / Protocolo | Resultado V4.1 HD |
 |---|---|---|
-| **Retrieval sob Foto de Celular** (`n = 200`, `6.349` HD) | **Fashion-CLIP** vs Híbrido (YCbCr) vs HSV (`Recall@1`) | **`94,0%` (+18,5 p.p. vs V3)** vs `85,0%` vs `26,5%` |
-| **Retrieval Top-5 & Precisão** (`n = 200`) | **Fashion-CLIP** (`Recall@5` / `MRR@5` / `Cat Prec@5`) | **`98,0%` / `0,956` / `93,8%`** |
+| **Retrieval sob Foto de Celular** (`n = 200`, `10.361` HD) | **Fashion-CLIP** vs Híbrido (YCbCr) vs HSV (`Recall@1`) | **`95,0%`** vs `86,0%` vs `23,5%` |
+| **Retrieval Top-5 & Precisão** (`n = 200`) | **Fashion-CLIP** (`Recall@5` / `MRR@5` / `Cat Prec@5`) | **`98,5%` / `0,967` / `95,4%`** |
 | **Polyvore Pairwise Compatibility** (`7.028` pares teste) | **Scorer Neural (`72 KB`)** vs Cosseno CLIP (`AUC-ROC` / `AP`) | **`69,0%` / `69,3%`** vs `58,6%` / `58,8%` (**`+10,4 p.p.`**) |
 | **Polyvore Fill-in-the-Blank** (`1.000` outfits, 4 opções) | **Scorer Neural** vs Cosseno CLIP (aleatório `25%`) | **`48,7%`** vs `40,4%` (**`+8,3 p.p.`**) |
-| **Zero-Shot Multi-Crop (`Acessório` / `Superior` / `Calçado`)** | Acurácia por caixa sem treino supervisionado | **`92,0%` / `96,0%` / `94,0%`** |
+| **Zero-Shot Multi-Crop (4×4)** | Acurácia geral / `Calçado` / `Superior` / `Acessório` | **`90,5%`** / **`98,0%`** / **`96,0%`** / **`92,0%`** |
 | **Impacto do Recorte Focado (`inferior`)** (`n = 80`) | Acurácia zero-shot: Sem Recorte → Com Recorte | `65,0%` → **`87,5%` (+22,5 p.p.)** |
-| **Manequim 4 Caixas HD** (`n = 150` looks, 5 ocasiões) | 4 Caixas / Gênero / Cor / Multi-Marca / BR+HF HD | **`100%` / `100%` / `94,0%` / `99,3%` / `78,0%`** |
+| **Variedade nas 5 Opções por Caixa** (`n = 150` looks) | Subcategorias / Cores / Marcas distintas (de 5) | **`4,74` / `4,50` / `3,86`** (`97,3%` multi-marca; `93,3%` BR+HF) |
 
 ### Evidências Visuais (`reports/figures/`)
 - `04_eval_retrieval_hsv_vs_clip.png` — Retrieval HD (`94,0%` Recall@1) + Matriz Zero-Shot 4×4

@@ -9,14 +9,13 @@ Este documento registra as decisões de curadoria fotográfica HD, engenharia de
 - **Decisão (Opção A — Vitrine 100% HD):**
   1. **Visual Quality Gate + Auto-Trim Editorial (`src/image_quality.py`):** bloqueia qualquer foto com `min(w, h) < 360 px` ou baixa nitidez (variância do Laplaciano), recorta excesso de bordas brancas mortas (`auto_trim_editorial`) e salva miniaturas locais nítidas em `384×384 px` (`quality=88`).
   2. **Expansão ética para 18 vitrines brasileiras HD (`src/scrape_catalog.py --expand-hd`):** além das 8 lojas iniciais (**Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club, Yuool**), auditamos via `robots.txt` e incorporamos **10 novas marcas brasileiras editoriais HD** (**Osklen, Aramis, Dudalina, Le Lis, John John, Track&Field, Democrata, Santa Lolla, Constance e Chilli Beans**), totalizando **`5.017` peças reais HD** com URLs HTTPS diretas.
-  3. **Substituição do HF `60×80` pelo Dataset Aberto HD `900×1200 px` (`src/expand_catalog.py`):** incorporamos `1.332` peças HD do 1º shard de `benitomartin/fashion-product-images-small-900x1200` (aprovadas no Quality Gate), totalizando **`6.349` peças 100% HD** (`superior: 2.143`, `calcado: 1.597`, `inferior: 1.543`, `acessorio: 1.066`).
-  4. **Renderização HD-First (`src/lookbook_card.py` + `src/app.py`):** o Streamlit e o Card PNG priorizam a URL HD original (`1000×1500 px`) ou a miniatura `384×384` auto-trimada, enquanto `only_display_eligible=True` garante no motor que nenhuma imagem de baixa resolução apareça na vitrine.
-- **Evidência empírica de *Data-Centric AI* (mesmo modelo Fashion-CLIP, apenas trocando fotos `60×80` por fotos HD):**
-  - **`Recall@1` Fashion-CLIP sob foto de celular (`n = 200`):** saltou de **`75,5%` → `94,0%` (+18,5 p.p.)**;
-  - **`Recall@5`:** **`89,5%` → `98,0%`** (`MRR@5 = 0,956`, `NDCG@5 = 0,962`, `Cat Prec@5 = 93,8%`);
-  - **Híbrido (CLIP + Máscara YCbCr):** `Recall@1` saltou de **`66,0%` → `85,0%` (+19,0 p.p.)**;
-  - **Zero-Shot `Acessório`:** saltou para **`92,0%`** (`Superior = 96%`, `Calçado = 94%`), e o **recorte focado em `inferior`** gerou **`+22,5 p.p.`** (`65,0% → 87,5%`);
-  - **Manequim 4 Caixas HD (`n = 150` looks):** **`99,3%`** de diversidade multi-marca (`149/150` looks), **`78,0%`** mesclando marcas BR + HF `900×1200`, **`94,0%`** de harmonia cromática e **`82,9%`** em *Trabalho / Esporte Fino*.
+  3. **Substituição do HF `60×80` por 4 Shards HD `900×1200 px` (`src/expand_catalog.py`):** incorporamos `5.344` peças HD dos shards `0..3` de `benitomartin/fashion-product-images-small-900x1200` (aprovadas no Quality Gate, com foco reforçado em *Acessório*, *Calçado* e *Inferior*), totalizando **`10.361` peças 100% HD** em **90 subcategorias distintas** (`superior: 2.994`, `calcado: 2.897`, `acessorio: 2.390`, `inferior: 2.080`).
+  4. **Variedade Real nas 5 Opções por Caixa + Paginação (`src/recommender.py` + `src/app.py`):** aumentamos para **5 opções (`Op. 1`–`Op. 5`)** com **MMR multi-atributo O(1)** penalizando repetição de `subcategoria`, `cor_dominante`, `loja` e `fonte_dados`, higiene fina na caixa `Acessório` (removendo *cordinha*, *estojo*, *palmilha*) e botão **"🔄 Ver outras opções"** para paginar novos lotes sem repetir peças.
+- **Evidência empírica nas `10.361` peças 100% HD (mesmo modelo Fashion-CLIP):**
+  - **`Recall@1` Fashion-CLIP sob foto de celular (`n = 200`):** **`95,0%`** (`Recall@5 = 98,5%`, `MRR@5 = 0,967`, `NDCG@5 = 0,971`, `Cat Prec@5 = 95,4%`);
+  - **Híbrido (CLIP + Máscara YCbCr):** `Recall@1 = 86,0%`, `Recall@5 = 94,0%`;
+  - **Zero-Shot Multi-Crop:** **`90,5%` geral** (`Calçado = 98%`, `Superior = 96%`, `Acessório = 92%`) + **`+22,5 p.p.`** com recorte focado em `inferior` (`65,0% → 87,5%`);
+  - **Variedade real nas 5 opções de cada caixa (`n = 150` looks):** média de **`4,74` subcategorias distintas**, **`4,50` cores distintas** e **`3,86` marcas distintas** a cada 5 opções, com **`97,3%`** de diversidade multi-marca e **`93,3%`** combinando marcas BR + HF `900×1200`.
 
 ## 2. Scorer Neural Siamês de Compatibilidade treinado no Polyvore Outfits (V3)
 - **Decisão (`src/compatibility_model.py`):** treinado em PyTorch nos splits oficiais disjuntos do **Polyvore Outfits** (`xthan/polyvore-dataset`) com *Type-Aware Hard Negatives* no espaço Fashion-CLIP 512-d e exportado em `float16` (`72,2 KB`, inferência pura em NumPy `< 0,5 ms`).

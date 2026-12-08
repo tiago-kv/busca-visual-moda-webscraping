@@ -2,10 +2,10 @@
   "versao": "V4_Vitrine_100pct_HD_Polyvore_Neural",
   "protocolo": {
     "n_queries_augmentadas_celular": 200,
-    "n_itens_catalogo": 6349,
+    "n_itens_catalogo": 10361,
     "pecas_webscraping_br": 5017,
     "total_marcas_br": 18,
-    "pecas_hf_fashion_hd": 1332,
+    "pecas_hf_fashion_hd": 5344,
     "taxa_display_eligible_hd_pct": 100.0,
     "resolucao_mediana_largura_px": 900,
     "source_mode": "full_local_expanded"
@@ -13,31 +13,31 @@
   "retrieval_benchmark": [
     {
       "modo": "hsv",
-      "recall_at_1": 0.265,
-      "recall_at_5": 0.41,
-      "mrr_at_5": 0.3173,
-      "ndcg_at_5": 0.3403,
-      "category_precision_at_5": 0.493
+      "recall_at_1": 0.235,
+      "recall_at_5": 0.375,
+      "mrr_at_5": 0.2859,
+      "ndcg_at_5": 0.3081,
+      "category_precision_at_5": 0.489
     },
     {
       "modo": "clip",
-      "recall_at_1": 0.94,
-      "recall_at_5": 0.98,
-      "mrr_at_5": 0.9564,
-      "ndcg_at_5": 0.9624,
-      "category_precision_at_5": 0.938
+      "recall_at_1": 0.95,
+      "recall_at_5": 0.985,
+      "mrr_at_5": 0.9667,
+      "ndcg_at_5": 0.9714,
+      "category_precision_at_5": 0.954
     },
     {
       "modo": "hybrid",
-      "recall_at_1": 0.85,
-      "recall_at_5": 0.96,
-      "mrr_at_5": 0.8884,
-      "ndcg_at_5": 0.9062,
-      "category_precision_at_5": 0.92
+      "recall_at_1": 0.86,
+      "recall_at_5": 0.94,
+      "mrr_at_5": 0.8952,
+      "ndcg_at_5": 0.9066,
+      "category_precision_at_5": 0.931
     }
   ],
   "zero_shot_categoria": {
-    "acuracia_geral": 0.88,
+    "acuracia_geral": 0.905,
     "matriz_confusao": {
       "superior": {
         "superior": 48,
@@ -46,20 +46,20 @@
         "acessorio": 0
       },
       "inferior": {
-        "superior": 15,
-        "inferior": 35,
+        "superior": 12,
+        "inferior": 38,
         "calcado": 0,
         "acessorio": 0
       },
       "calcado": {
-        "superior": 0,
+        "superior": 1,
         "inferior": 0,
-        "calcado": 47,
-        "acessorio": 3
+        "calcado": 49,
+        "acessorio": 0
       },
       "acessorio": {
-        "superior": 2,
-        "inferior": 0,
+        "superior": 0,
+        "inferior": 2,
         "calcado": 2,
         "acessorio": 46
       }
@@ -74,35 +74,35 @@
   "busca_composta_foto_texto": {
     "n_queries_por_diretiva": 60,
     "alpha_padrao": 0.65,
-    "ganho_medio_alinhamento_pct": 5.34,
+    "ganho_medio_alinhamento_pct": 5.85,
     "por_diretiva": [
       {
         "ajuste_texto_pt": "versão mais social",
         "ocasiao_alvo": "trabalho_esporte_fino",
-        "alinhamento_so_foto": 0.1574,
-        "alinhamento_foto_mais_texto": 0.1637,
-        "ganho_relativo_pct": 3.98
+        "alinhamento_so_foto": 0.147,
+        "alinhamento_foto_mais_texto": 0.1529,
+        "ganho_relativo_pct": 4.03
       },
       {
         "ajuste_texto_pt": "tons escuros e neutros",
         "ocasiao_alvo": "noite_urbano",
-        "alinhamento_so_foto": 0.1493,
-        "alinhamento_foto_mais_texto": 0.1601,
-        "ganho_relativo_pct": 7.24
+        "alinhamento_so_foto": 0.1353,
+        "alinhamento_foto_mais_texto": 0.1513,
+        "ganho_relativo_pct": 11.84
       },
       {
         "ajuste_texto_pt": "pegada esportiva academia",
         "ocasiao_alvo": "esportivo_academia",
-        "alinhamento_so_foto": 0.1686,
-        "alinhamento_foto_mais_texto": 0.1745,
-        "ganho_relativo_pct": 3.48
+        "alinhamento_so_foto": 0.1684,
+        "alinhamento_foto_mais_texto": 0.1728,
+        "ganho_relativo_pct": 2.64
       },
       {
         "ajuste_texto_pt": "leve para verão praia",
         "ocasiao_alvo": "verao_resort",
-        "alinhamento_so_foto": 0.1377,
-        "alinhamento_foto_mais_texto": 0.1469,
-        "ganho_relativo_pct": 6.67
+        "alinhamento_so_foto": 0.1365,
+        "alinhamento_foto_mais_texto": 0.1432,
+        "ganho_relativo_pct": 4.88
       }
     ]
   },
@@ -111,18 +111,22 @@
     "used_neural_polyvore_scorer": true,
     "preenchimento_4_caixas_pct": 100.0,
     "coerencia_genero_pct": 100.0,
-    "harmonia_cromatica_media": 0.9401,
-    "coerencia_estilo_media": 0.8981,
-    "coerencia_ocasiao_media": 0.7431,
-    "compatibilidade_polyvore_media": 0.7193,
-    "diversidade_multi_acervo_pct": 99.33,
-    "combinacao_br_mais_hf_pct": 78.0,
+    "harmonia_cromatica_media": 0.9369,
+    "coerencia_estilo_media": 0.9067,
+    "coerencia_ocasiao_media": 0.7476,
+    "compatibilidade_polyvore_media": 0.7021,
+    "diversidade_multi_acervo_pct": 97.33,
+    "combinacao_br_mais_hf_pct": 93.33,
+    "opcoes_por_caixa": 5,
+    "media_subcategorias_distintas_nas_5_opcoes": 4.74,
+    "media_cores_distintas_nas_5_opcoes": 4.5,
+    "media_marcas_distintas_nas_5_opcoes": 3.86,
     "coerencia_por_ocasiao": {
-      "casual_dia": 0.7355,
-      "trabalho_esporte_fino": 0.8294,
-      "esportivo_academia": 0.6781,
-      "noite_urbano": 0.7943,
-      "verao_resort": 0.6782
+      "casual_dia": 0.752,
+      "trabalho_esporte_fino": 0.784,
+      "esportivo_academia": 0.7137,
+      "noite_urbano": 0.7647,
+      "verao_resort": 0.7237
     }
   },
   "polyvore_compatibility_benchmark": {
@@ -160,78 +164,78 @@
   "casos_visuais": {
     "clip_venceu_hsv": [
       {
-        "query_item_id": "aram_c91796dfa1fc",
-        "categoria": "acessorio",
-        "hsv_top1_id": "zere_46818176e2d8",
-        "clip_top1_id": "aram_c91796dfa1fc"
+        "query_item_id": "aram_581389fb744f",
+        "categoria": "inferior",
+        "hsv_top1_id": "hfhd_8946",
+        "clip_top1_id": "aram_581389fb744f"
       },
       {
-        "query_item_id": "chil_1d6517760dd6",
+        "query_item_id": "chil_10239811d498",
         "categoria": "acessorio",
-        "hsv_top1_id": "hfhd_40949",
-        "clip_top1_id": "chil_1d6517760dd6"
+        "hsv_top1_id": "hfhd_43705",
+        "clip_top1_id": "chil_10239811d498"
       },
       {
-        "query_item_id": "chil_4fd4c691a948",
+        "query_item_id": "chil_216da2c9f581",
         "categoria": "acessorio",
-        "hsv_top1_id": "hfhd_54586",
-        "clip_top1_id": "chil_4fd4c691a948"
+        "hsv_top1_id": "heri_a07a8ceada44",
+        "clip_top1_id": "chil_216da2c9f581"
       },
       {
-        "query_item_id": "chil_5015ed2cb81d",
+        "query_item_id": "chil_36bc4bbd42d5",
         "categoria": "acessorio",
-        "hsv_top1_id": "zere_5c1903819d6c",
-        "clip_top1_id": "chil_5015ed2cb81d"
+        "hsv_top1_id": "hfhd_54055",
+        "clip_top1_id": "chil_36bc4bbd42d5"
       },
       {
-        "query_item_id": "chil_56f990a7ac25",
+        "query_item_id": "chil_b20d353e958f",
         "categoria": "acessorio",
-        "hsv_top1_id": "chil_2d1e74e8d9c7",
-        "clip_top1_id": "chil_56f990a7ac25"
+        "hsv_top1_id": "hfhd_47652",
+        "clip_top1_id": "chil_b20d353e958f"
       },
       {
-        "query_item_id": "chil_61cc9bc0c13b",
+        "query_item_id": "chil_b4eab1333404",
         "categoria": "acessorio",
-        "hsv_top1_id": "leli_b26d9c1f3e78",
-        "clip_top1_id": "chil_61cc9bc0c13b"
+        "hsv_top1_id": "olym_232c0b8d7245",
+        "clip_top1_id": "chil_b4eab1333404"
       }
     ],
     "erros_clip_top1": [
       {
-        "query_item_id": "aram_42446f506e2e",
-        "categoria": "inferior",
-        "hsv_top1_id": "sant_0229ed886ca1",
-        "clip_top1_id": "aram_6495cbaabd6c"
-      },
-      {
-        "query_item_id": "farm_3cfedf0f6ab8",
+        "query_item_id": "farm_e3257261d689",
         "categoria": "calcado",
-        "hsv_top1_id": "farm_1f9e3db5d84e",
-        "clip_top1_id": "farm_5c197a05c880"
+        "hsv_top1_id": "hfhd_48742",
+        "clip_top1_id": "cons_3b7c3fef7b91"
       },
       {
-        "query_item_id": "insi_159eb67c2519",
+        "query_item_id": "insi_017be6152aa5",
+        "categoria": "superior",
+        "hsv_top1_id": "hfhd_35632",
+        "clip_top1_id": "insi_b303af22f731"
+      },
+      {
+        "query_item_id": "oskl_a5e38e2e1052",
         "categoria": "inferior",
-        "hsv_top1_id": "insi_66163863028c",
-        "clip_top1_id": "insi_2fecb467498b"
+        "hsv_top1_id": "hfhd_59781",
+        "clip_top1_id": "hfhd_2192"
       },
       {
-        "query_item_id": "mini_d9e63f544f17",
-        "categoria": "inferior",
-        "hsv_top1_id": "mini_b14d03b911e6",
-        "clip_top1_id": "mini_b14d03b911e6"
-      },
-      {
-        "query_item_id": "mini_f549b67a868c",
+        "query_item_id": "trac_ea4b05ca5f67",
         "categoria": "inferior",
         "hsv_top1_id": "leli_024cc7599f91",
-        "clip_top1_id": "hfhd_23088"
+        "clip_top1_id": "heri_a403b0049820"
       },
       {
-        "query_item_id": "mini_2fdc5e4f91e9",
-        "categoria": "superior",
-        "hsv_top1_id": "olym_6724155e3d0e",
-        "clip_top1_id": "mini_5b7b97c6ce2f"
+        "query_item_id": "zere_03bf5ae264f0",
+        "categoria": "acessorio",
+        "hsv_top1_id": "zere_03bf5ae264f0",
+        "clip_top1_id": "zere_9f70d5979802"
+      },
+      {
+        "query_item_id": "hfhd_50949",
+        "categoria": "inferior",
+        "hsv_top1_id": "hfhd_50949",
+        "clip_top1_id": "hfhd_11233"
       }
     ]
   }
