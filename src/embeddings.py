@@ -52,6 +52,7 @@ from src.config import (
     RANDOM_STATE,
     STYLES,
     ZERO_SHOT_CATEGORY_PROMPTS,
+    ZERO_SHOT_OCCASION_NEGATIVE_PROMPTS,
     ZERO_SHOT_OCCASION_PROMPTS,
     ZERO_SHOT_STYLE_PROMPTS,
 )
@@ -156,6 +157,7 @@ class FashionCLIPEmbedder:
         self._cat_text_embs: dict[str, np.ndarray] | None = None
         self._style_text_embs: dict[str, np.ndarray] | None = None
         self._occasion_text_embs: dict[str, np.ndarray] | None = None
+        self._occasion_neg_embs: dict[str, np.ndarray] | None = None
 
     def _ensure_loaded(self) -> None:
         if self._model is not None:
@@ -232,15 +234,47 @@ class FashionCLIPEmbedder:
             self._style_text_embs = {st: embs[i] for i, st in enumerate(STYLES)}
 
         if self._occasion_text_embs is None:
-            occ_prompts = [ZERO_SHOT_OCCASION_PROMPTS[occ] for occ in OCCASIONS]
-            occ_embs = self.encode_texts(occ_prompts)
-            self._occasion_text_embs = {occ: occ_embs[i] for i, occ in enumerate(OCCASIONS)}
+            self._occasion_text_embs = {}
+            self._occasion_neg_embs = {}
+            for occ in OCCASIONS:
+                pos_prompts = ZERO_SHOT_OCCASION_PROMPTS[occ]
+                pos_list = pos_prompts if isinstance(pos_prompts, list) else [pos_prompts]
+                pos_embs = self.encode_texts(pos_list)
+                mean_pos = pos_embs.mean(axis=0)
+                mean_pos = mean_pos / max(float(np.linalg.norm(mean_pos)), 1e-12)
+                self._occasion_text_embs[occ] = mean_pos.astype(np.float32)
+
+                neg_list = ZERO_SHOT_OCCASION_NEGATIVE_PROMPTS.get(occ, [])
+                if neg_list:
+                    neg_embs = self.encode_texts(neg_list)
+                    mean_neg = neg_embs.mean(axis=0)
+                    mean_neg = mean_neg / max(float(np.linalg.norm(mean_neg)), 1e-12)
+                    self._occasion_neg_embs[occ] = mean_neg.astype(np.float32)
 
     def get_occasion_embedding(self, occasion_key: str) -> np.ndarray:
-        """Retorna o vetor textual L2-normalizado da ocasião escolhida no espaço Fashion-CLIP."""
+        """Retorna o vetor ensemble positivo L2-normalizado da ocasião escolhida."""
         self._ensure_zero_shot_anchors()
         assert self._occasion_text_embs is not None
         return self._occasion_text_embs.get(occasion_key, self._occasion_text_embs[OCCASIONS[0]])
+
+    def get_occasion_negative_embedding(self, occasion_key: str) -> np.ndarray | None:
+        """Retorna o vetor ensemble negativo da ocasião (Negative Prompting V3)."""
+        self._ensure_zero_shot_anchors()
+        if self._occasion_neg_embs is None:
+            return None
+        return self._occasion_neg_embs.get(occasion_key)
+
+    def predict_zero_shot_from_image(self, img: Image.Image, img_vec: np.ndarray | None = None) -> dict[str, Any]:
+        """Classificação zero-shot com ensemble de visão global + center-zoom (melhora 'acessorio')."""
+        base_vec = img_vec if img_vec is not None else self.encode_images([img], batch_size=1)[0]
+        rgb = img.convert("RGB")
+        w, h = rgb.size
+        # Center-zoom 68% ajuda objetos pequenos (relógios, óculos, cintos, bolsas)
+        zoom = rgb.crop((int(w * 0.16), int(h * 0.16), int(w * 0.84), int(h * 0.84)))
+        zoom_vec = self.encode_images([zoom], batch_size=1)[0]
+        fused = 0.65 * base_vec + 0.35 * zoom_vec
+        fused = fused / max(float(np.linalg.norm(fused)), 1e-12)
+        return self.predict_zero_shot_from_vec(fused)
 
     def compose_image_text_embedding(
         self,

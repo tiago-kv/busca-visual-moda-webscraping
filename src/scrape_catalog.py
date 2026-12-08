@@ -292,42 +292,10 @@ def rgb_to_fashion_color_name(r: int, g: int, b: int) -> str:
 
 
 def extract_color_palette(img: Image.Image) -> tuple[str, str, list[str]]:
-    """Extrai cor dominante, hex principal e paleta top-3 dos pixels centrais (evitando fundo branco)."""
-    rgb = img.convert("RGB")
-    w, h = rgb.size
-    # Recorta 52% centrais para focar na peça e minimizar fundo de estúdio
-    crop = rgb.crop((int(w * 0.24), int(h * 0.24), int(w * 0.76), int(h * 0.76))).resize((48, 48))
-    arr = np.asarray(crop, dtype=np.float32).reshape(-1, 3)
+    """Extrai cor dominante, hex e paleta top-3 com máscara de fundo e tom de pele (YCbCr)."""
+    from src.color_mask import extract_garment_color_palette
 
-    # Remove pixels quase brancos/cinza-claro típicos de fundo de e-commerce
-    max_c = arr.max(axis=1)
-    min_c = arr.min(axis=1)
-    sat = np.where(max_c > 1e-3, (max_c - min_c) / np.maximum(max_c, 1.0), 0.0)
-    fg_mask = ~((max_c > 232) & (sat < 0.08))
-    pixels = arr[fg_mask] if fg_mask.sum() >= 60 else arr
-
-    # Quantização rápida em bins de 24 níveis por canal para identificar top-3 clusters de cor
-    q = (pixels // 24).astype(np.int32)
-    keys, counts = np.unique(q, axis=0, return_counts=True)
-    order = np.argsort(-counts)
-
-    palette_hex: list[str] = []
-    dom_rgb = (128, 128, 128)
-    for idx_k, pos in enumerate(order[:6]):
-        bin_val = keys[pos]
-        mask_bin = np.all(q == bin_val, axis=1)
-        mean_rgb = np.clip(np.round(pixels[mask_bin].mean(axis=0)), 0, 255).astype(int)
-        hx = f"#{mean_rgb[0]:02x}{mean_rgb[1]:02x}{mean_rgb[2]:02x}"
-        if idx_k == 0:
-            dom_rgb = (int(mean_rgb[0]), int(mean_rgb[1]), int(mean_rgb[2]))
-        if hx not in palette_hex:
-            palette_hex.append(hx)
-        if len(palette_hex) >= 3:
-            break
-
-    dom_name = rgb_to_fashion_color_name(*dom_rgb)
-    dom_hex = palette_hex[0] if palette_hex else "#808080"
-    return dom_name, dom_hex, palette_hex
+    return extract_garment_color_palette(img)
 
 
 def _build_session() -> requests.Session:

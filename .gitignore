@@ -9,6 +9,7 @@ data/raw/*
 !data/raw/.gitkeep
 data/raw/thumbs/
 data/raw/hf_fashion/
+data/raw/polyvore/
 
 # Catalogo completo local (~7k itens) e indices vetoriais FAISS (reconstruiveis localmente)
 data/processed/catalogo_completo.parquet

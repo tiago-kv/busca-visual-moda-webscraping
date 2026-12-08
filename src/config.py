@@ -12,6 +12,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 THUMBS_DIR = RAW_DATA_DIR / "thumbs"
 HF_RAW_DIR = RAW_DATA_DIR / "hf_fashion"
+POLYVORE_RAW_DIR = RAW_DATA_DIR / "polyvore"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 INDEX_DIR = PROCESSED_DATA_DIR / "index"
 REPORTS_DIR = PROJECT_ROOT / "reports"
@@ -22,6 +23,9 @@ CATALOG_PARQUET = PROCESSED_DATA_DIR / "catalogo_moda.parquet"          # 2.026 
 CATALOG_FULL_PARQUET = PROCESSED_DATA_DIR / "catalogo_completo.parquet"  # ~7.000 peças unificadas (local, ignorado)
 CATALOG_CLOUD_PARQUET = PROCESSED_DATA_DIR / "catalogo_cloud.parquet"    # 1.000 peças balanceadas p/ Cloud (versionado)
 DEMO_EMBEDDINGS_NPZ = PROCESSED_DATA_DIR / "demo_embeddings_f16.npz"     # Embeddings f16 das 1.000 peças (versionado)
+POLYVORE_SCORER_NPZ = PROCESSED_DATA_DIR / "polyvore_compat_scorer.npz"  # Scorer Neural Polyvore V3 (< 90 KB, versionado)
+POLYVORE_META_JSON = REPORTS_DIR / "polyvore_compatibility_metrics.json"
+POLYVORE_TAR_URL = "https://github.com/xthan/polyvore-dataset/raw/master/polyvore.tar.gz"
 
 FULL_ITEM_IDS_NPY = INDEX_DIR / "full_item_ids.npy"
 FULL_EMBEDDINGS_NPY = INDEX_DIR / "clip_embeddings_full.npy"
@@ -57,18 +61,24 @@ ZERO_SHOT_CATEGORY_PROMPTS: dict[str, list[str]] = {
     "superior": [
         "a studio photo of a t-shirt, shirt, blouse, polo, sweater, hoodie, blazer or jacket",
         "upper body fashion garment top wear clothing",
+        "mens or womens top shirt blouse knitwear outerwear",
     ],
     "inferior": [
         "a studio photo of pants, jeans, trousers, shorts, bermuda or skirt",
         "lower body fashion garment bottoms trousers",
+        "denim jeans chino trousers shorts mini or midi skirt",
     ],
     "calcado": [
         "a studio photo of sneakers, shoes, boots, loafers, sandals or footwear",
         "fashion footwear pair of shoes",
+        "leather shoes athletic sneakers heels flat sandals boots",
     ],
     "acessorio": [
-        "a studio photo of sunglasses, wristwatch, handbag, backpack, belt, cap, wallet or fashion accessory",
-        "fashion accessory eyewear watch bag belt cap",
+        "a close-up studio photo of sunglasses or eyeglasses eyewear frame",
+        "a close-up studio photo of a wristwatch analog or digital watch",
+        "a studio photo of a leather handbag, tote bag, clutch, wallet or backpack",
+        "a studio photo of a leather belt, baseball cap, beanie, scarf or fashion jewelry",
+        "small fashion accessory item not a shirt or pants",
     ],
 }
 
@@ -117,12 +127,61 @@ OCCASION_LABELS_PT: dict[str, str] = {
     "verao_resort": "Verão / Resort",
 }
 
-ZERO_SHOT_OCCASION_PROMPTS: dict[str, str] = {
-    "casual_dia": "everyday relaxed casual daytime outfit jeans t-shirt sneakers comfortable style",
-    "trabalho_esporte_fino": "office business smart casual tailored shirt blazer chino trousers formal leather shoes watch",
-    "esportivo_academia": "athletic gym workout running sportswear activewear track pants sports shoes cap",
-    "noite_urbano": "stylish evening night out urban chic dark monochrome jacket boots sleek sunglasses clutch",
-    "verao_resort": "summer beach resort vacation lightweight linen floral printed shorts sandals sunglasses tote bag",
+# Prompt Ensembles Positivos (4 prompts por ocasião) + Negative Prompting (V3)
+ZERO_SHOT_OCCASION_PROMPTS: dict[str, list[str]] = {
+    "casual_dia": [
+        "everyday relaxed casual daytime outfit cotton t-shirt jeans sneakers",
+        "comfortable weekend streetwear casual clothing denim and canvas shoes",
+        "laid-back daily fashion hoodie polo chino shorts casual backpack",
+        "effortless daily urban casual style versatile basic apparel",
+    ],
+    "trabalho_esporte_fino": [
+        "office business smart casual tailored button-down shirt blazer chino trousers",
+        "polished corporate workwear formal dress pants leather loafers oxford shoes",
+        "professional elegant tailored suit blazer dress watch leather belt",
+        "sophisticated smart casual office attire crisp shirt structured handbag",
+    ],
+    "esportivo_academia": [
+        "athletic gym workout running sportswear activewear moisture-wicking",
+        "fitness training performance running sneakers track pants sports shorts",
+        "sporty athletic apparel jersey gym t-shirt sports cap duffel backpack",
+        "high-performance workout gear athletic footwear running shoes",
+    ],
+    "noite_urbano": [
+        "stylish evening night out urban chic dark monochrome jacket boots",
+        "sleek contemporary nightlife outfit black tailored look leather clutch",
+        "modern cocktail party urban fashion dark tones metallic watch sunglasses",
+        "edgy night-out streetwear leather jacket dark denim sleek footwear",
+    ],
+    "verao_resort": [
+        "summer beach resort vacation lightweight linen floral printed outfit",
+        "tropical warm weather fashion airy shorts sundress flat sandals",
+        "sunny holiday resort wear straw tote bag sunglasses bright pastel colors",
+        "breezy coastal summer style lightweight cotton linen sandals eyewear",
+    ],
+}
+
+ZERO_SHOT_OCCASION_NEGATIVE_PROMPTS: dict[str, list[str]] = {
+    "casual_dia": [
+        "black tie tuxedo formal evening gown ball dress",
+        "heavy gym weight training compression sportswear",
+    ],
+    "trabalho_esporte_fino": [
+        "gym workout running sneakers track pants athletic shorts sportswear",
+        "beach flip flops swimsuit tropical floral beachwear distressed ripped",
+    ],
+    "esportivo_academia": [
+        "formal tailored business blazer suit tie leather oxford dress shoes",
+        "cocktail party evening dress high heels clutch jewelry",
+    ],
+    "noite_urbano": [
+        "gym athletic running shoes neon workout activewear sports jersey",
+        "beach flip flops tropical beach shorts casual gym backpack",
+    ],
+    "verao_resort": [
+        "heavy winter wool coat thick puffer jacket dark formal suit boots",
+        "heavy gym weight training dark winter hoodie",
+    ],
 }
 
 # Tradução leve de termos PT -> EN para Busca Multimodal Composta no Fashion-CLIP
