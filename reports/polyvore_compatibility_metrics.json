@@ -1,0 +1,32 @@
+{
+  "gerado_em_utc": "2026-12-08T13:12:46Z",
+  "dataset": "Polyvore Outfits (xthan/polyvore-dataset, splits oficiais disjuntos)",
+  "espaco_latente": "patrickjohncyh/fashion-clip",
+  "outfits_treino": 3500,
+  "outfits_validacao": 600,
+  "outfits_teste": 1000,
+  "itens_unicos_codificados": 14322,
+  "pares_treino": 40695,
+  "pares_teste": 7028,
+  "valid_auc_roc": 0.6928,
+  "teste_pairwise": {
+    "baseline_cosseno_clip": {
+      "auc_roc": 0.5861,
+      "average_precision": 0.588
+    },
+    "neural_polyvore_v3": {
+      "auc_roc": 0.6901,
+      "average_precision": 0.6926
+    },
+    "ganho_auc_pp": 10.39
+  },
+  "teste_fill_in_the_blank_4_opcoes": {
+    "n_questoes_fitb": 1000,
+    "aleatorio_pct": 25.0,
+    "baseline_cosseno_clip_pct": 40.4,
+    "neural_polyvore_v3_pct": 48.7,
+    "ganho_fitb_pp": 8.3
+  },
+  "tamanho_pesos_kb": 72.18,
+  "duracao_segundos": 366.87
+}

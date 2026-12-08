@@ -1,15 +1,16 @@
-"""Motor Multimodal de Consultoria de Estilo V2: Manequim em 4 Caixas, Ocasiões e Foto + Texto.
+"""Motor Multimodal de Consultoria de Estilo V3: Scorer Neural Polyvore, Trava Multi-Peça e Negative Prompting.
 
-Implementa:
-1. ``complete_the_look``: monta o Manequim Visual em 4 Caixas (Parte Superior, Parte Inferior,
-   Calçado e Acessório) combinando:
-   - Afinidade visual/semântica Fashion-CLIP (incluindo vetor composto Foto + Ajuste em Texto);
-   - Alinhamento com a **Ocasião** selecionada (5 ocasiões zero-shot);
-   - Coerência de gênero (Masculino, Feminino, Unissex);
-   - Harmonia cromática (Neutra Versátil, Monocromática, Análoga, Complementar);
-   - Diversidade MMR com 3 opções independentes por caixa + explicação "Por que este look funciona?".
-2. ``search_similar``: busca vetorial FAISS (CLIP / Foto+Texto / HSV / Híbrido) para variações
-   visuais da peça e avaliação offline rigorosa.
+Evoluções V2.1 + V3 integradas:
+1. **Scorer Neural Siamês de Compatibilidade (Polyvore Outfits):** carrega pesos compactos
+   (`data/processed/polyvore_compat_scorer.npz`, ~75 KB em NumPy puro) treinados em looks reais
+   curados por humanos para distinguir *compatibilidade real* de *mera similaridade visual*;
+2. **Trava de Peças & Re-Harmonização Multi-Âncora (`locked_pieces`):** permite travar 1, 2 ou 3
+   caixas do Manequim em 4 Caixas (ex.: sua foto + uma calça escolhida ou 2ª foto enviada) e
+   re-harmonizar apenas as caixas destravadas contra TODAS as peças travadas simultaneamente;
+3. **Prompt Ensemble + Negative Prompting nas 5 Ocasiões:** pontua `sim_pos - 0.35 * sim_neg`
+   para evitar vazamento de estilos incompatíveis (ex.: tênis de corrida em Esporte Fino);
+4. **Diversidade Multi-Acervo no MMR:** reduz viés de domínio (fundo de estúdio HF vs fotos
+   editoriais BR) incentivando equilíbrio natural entre vitrines brasileiras e acervo aberto.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from src.compatibility_model import PolyvoreCompatibilityScorer
 from src.config import (
     CATALOG_CLOUD_PARQUET,
     CATALOG_FULL_PARQUET,
@@ -32,6 +34,7 @@ from src.config import (
     FULL_HSV_NPY,
     FULL_ITEM_IDS_NPY,
     OCCASION_LABELS_PT,
+    POLYVORE_SCORER_NPZ,
     STYLE_LABELS_PT,
 )
 
@@ -84,101 +87,57 @@ HIGH_CLASH_PAIRS: frozenset[frozenset[str]] = frozenset(
 
 STYLE_AFFINITY: dict[str, dict[str, float]] = {
     "basico_casual": {
-        "basico_casual": 1.00,
-        "smart_casual": 0.90,
-        "minimalista_tech": 0.90,
-        "esportivo": 0.80,
-        "estampado_resort": 0.72,
-        "alfaiataria_social": 0.65,
+        "basico_casual": 1.00, "smart_casual": 0.90, "minimalista_tech": 0.90,
+        "esportivo": 0.80, "estampado_resort": 0.72, "alfaiataria_social": 0.65,
     },
     "smart_casual": {
-        "basico_casual": 0.90,
-        "smart_casual": 1.00,
-        "minimalista_tech": 0.94,
-        "esportivo": 0.62,
-        "estampado_resort": 0.75,
-        "alfaiataria_social": 0.88,
+        "basico_casual": 0.90, "smart_casual": 1.00, "minimalista_tech": 0.94,
+        "esportivo": 0.62, "estampado_resort": 0.75, "alfaiataria_social": 0.88,
     },
     "minimalista_tech": {
-        "basico_casual": 0.90,
-        "smart_casual": 0.94,
-        "minimalista_tech": 1.00,
-        "esportivo": 0.78,
-        "estampado_resort": 0.58,
-        "alfaiataria_social": 0.84,
+        "basico_casual": 0.90, "smart_casual": 0.94, "minimalista_tech": 1.00,
+        "esportivo": 0.78, "estampado_resort": 0.58, "alfaiataria_social": 0.84,
     },
     "esportivo": {
-        "basico_casual": 0.80,
-        "smart_casual": 0.62,
-        "minimalista_tech": 0.78,
-        "esportivo": 1.00,
-        "estampado_resort": 0.45,
-        "alfaiataria_social": 0.35,
+        "basico_casual": 0.80, "smart_casual": 0.62, "minimalista_tech": 0.78,
+        "esportivo": 1.00, "estampado_resort": 0.45, "alfaiataria_social": 0.35,
     },
     "estampado_resort": {
-        "basico_casual": 0.76,
-        "smart_casual": 0.78,
-        "minimalista_tech": 0.68,
-        "esportivo": 0.42,
-        "estampado_resort": 0.96,
-        "alfaiataria_social": 0.74,
+        "basico_casual": 0.76, "smart_casual": 0.78, "minimalista_tech": 0.68,
+        "esportivo": 0.42, "estampado_resort": 0.96, "alfaiataria_social": 0.74,
     },
     "alfaiataria_social": {
-        "basico_casual": 0.68,
-        "smart_casual": 0.88,
-        "minimalista_tech": 0.84,
-        "esportivo": 0.35,
-        "estampado_resort": 0.72,
-        "alfaiataria_social": 1.00,
+        "basico_casual": 0.68, "smart_casual": 0.88, "minimalista_tech": 0.84,
+        "esportivo": 0.35, "estampado_resort": 0.72, "alfaiataria_social": 1.00,
     },
 }
 
 OCCASION_STYLE_PRIOR: dict[str, dict[str, float]] = {
     "casual_dia": {
-        "basico_casual": 1.00,
-        "smart_casual": 0.92,
-        "minimalista_tech": 0.88,
-        "esportivo": 0.75,
-        "estampado_resort": 0.78,
-        "alfaiataria_social": 0.62,
+        "basico_casual": 1.00, "smart_casual": 0.92, "minimalista_tech": 0.88,
+        "esportivo": 0.75, "estampado_resort": 0.78, "alfaiataria_social": 0.62,
     },
     "trabalho_esporte_fino": {
-        "alfaiataria_social": 1.00,
-        "smart_casual": 0.96,
-        "minimalista_tech": 0.90,
-        "basico_casual": 0.72,
-        "estampado_resort": 0.60,
-        "esportivo": 0.32,
+        "alfaiataria_social": 1.00, "smart_casual": 0.96, "minimalista_tech": 0.90,
+        "basico_casual": 0.72, "estampado_resort": 0.60, "esportivo": 0.28,
     },
     "esportivo_academia": {
-        "esportivo": 1.00,
-        "minimalista_tech": 0.84,
-        "basico_casual": 0.82,
-        "smart_casual": 0.48,
-        "estampado_resort": 0.42,
-        "alfaiataria_social": 0.25,
+        "esportivo": 1.00, "minimalista_tech": 0.84, "basico_casual": 0.82,
+        "smart_casual": 0.44, "estampado_resort": 0.38, "alfaiataria_social": 0.20,
     },
     "noite_urbano": {
-        "minimalista_tech": 0.96,
-        "smart_casual": 0.95,
-        "alfaiataria_social": 0.94,
-        "basico_casual": 0.76,
-        "estampado_resort": 0.66,
-        "esportivo": 0.45,
+        "minimalista_tech": 0.96, "smart_casual": 0.95, "alfaiataria_social": 0.94,
+        "basico_casual": 0.76, "estampado_resort": 0.66, "esportivo": 0.40,
     },
     "verao_resort": {
-        "estampado_resort": 1.00,
-        "basico_casual": 0.92,
-        "smart_casual": 0.80,
-        "minimalista_tech": 0.74,
-        "esportivo": 0.68,
-        "alfaiataria_social": 0.58,
+        "estampado_resort": 1.00, "basico_casual": 0.92, "smart_casual": 0.80,
+        "minimalista_tech": 0.74, "esportivo": 0.64, "alfaiataria_social": 0.54,
     },
 }
 
 
 def color_harmony_score(color_a: str, color_b: str) -> tuple[float, str]:
-    """Retorna (score [0, 1], rótulo oficial V2 de harmonia cromática) entre duas cores."""
+    """Retorna (score [0, 1], rótulo oficial de harmonia cromática) entre duas cores."""
     ca = str(color_a or "preto").strip().lower()
     cb = str(color_b or "preto").strip().lower()
     if ca == cb:
@@ -198,7 +157,6 @@ def color_harmony_score(color_a: str, color_b: str) -> tuple[float, str]:
 
 
 def style_compatibility_score(style_a: str, style_b: str) -> float:
-    """Compatibilidade de estilo entre peça de entrada e candidata complementar."""
     row = STYLE_AFFINITY.get(style_a)
     if row is None:
         return 0.75
@@ -206,7 +164,6 @@ def style_compatibility_score(style_a: str, style_b: str) -> float:
 
 
 def occasion_prior_score(occasion_key: str, item_style: str, item_occasion_base: str = "") -> float:
-    """Alinhamento estrutural entre a ocasião alvo e o perfil da peça."""
     base_prior = OCCASION_STYLE_PRIOR.get(occasion_key, {}).get(item_style, 0.72)
     if item_occasion_base and item_occasion_base == occasion_key:
         base_prior = min(1.0, base_prior + 0.08)
@@ -214,23 +171,16 @@ def occasion_prior_score(occasion_key: str, item_style: str, item_occasion_base:
 
 
 def diagnose_price(neighbor_prices: list[float] | np.ndarray, query_price: float | None = None) -> dict[str, Any]:
-    """Calcula Mediana/IQR dos vizinhos (mantido para compatibilidade retroativa do módulo)."""
+    """Calcula Mediana/IQR dos vizinhos (mantido para compatibilidade retroativa)."""
     arr = np.asarray(neighbor_prices, dtype=np.float64)
     arr = arr[np.isfinite(arr) & (arr > 0)]
     if len(arr) == 0:
         return {
-            "n_vizinhos": 0,
-            "mediana_brl": 0.0,
-            "q1_brl": 0.0,
-            "q3_brl": 0.0,
-            "iqr_brl": 0.0,
-            "min_brl": 0.0,
-            "max_brl": 0.0,
-            "classificacao": "Sem referência",
-            "desvio_pct_mediana": None,
+            "n_vizinhos": 0, "mediana_brl": 0.0, "q1_brl": 0.0, "q3_brl": 0.0,
+            "iqr_brl": 0.0, "min_brl": 0.0, "max_brl": 0.0,
+            "classificacao": "Sem referência", "desvio_pct_mediana": None,
         }
     q1, med, q3 = np.percentile(arr, [25, 50, 75])
-    iqr = float(q3 - q1)
     low_bound = min(float(q1), float(med) * 0.90)
     high_bound = max(float(q3), float(med) * 1.10)
     classif = "Referência calculada"
@@ -244,14 +194,10 @@ def diagnose_price(neighbor_prices: list[float] | np.ndarray, query_price: float
         else:
             classif = "Preço justo"
     return {
-        "n_vizinhos": int(len(arr)),
-        "mediana_brl": round(float(med), 2),
-        "q1_brl": round(float(q1), 2),
-        "q3_brl": round(float(q3), 2),
-        "iqr_brl": round(iqr, 2),
-        "min_brl": round(float(arr.min()), 2),
-        "max_brl": round(float(arr.max()), 2),
-        "classificacao": classif,
+        "n_vizinhos": int(len(arr)), "mediana_brl": round(float(med), 2),
+        "q1_brl": round(float(q1), 2), "q3_brl": round(float(q3), 2),
+        "iqr_brl": round(float(q3 - q1), 2), "min_brl": round(float(arr.min()), 2),
+        "max_brl": round(float(arr.max()), 2), "classificacao": classif,
         "desvio_pct_mediana": desvio,
     }
 
@@ -272,8 +218,10 @@ def build_look_explanation(
     occasion: str,
     look_principal: dict[str, dict[str, Any]],
     text_adjustment: str = "",
+    locked_slots: list[str] | None = None,
+    used_neural_scorer: bool = False,
 ) -> str:
-    """Gera justificativa clara em português ('Por que este look funciona?') baseada nas 4 caixas."""
+    """Gera justificativa clara em português ('Por que este look funciona?') para as 4 caixas."""
     occ_lbl = OCCASION_LABELS_PT.get(occasion, occasion)
     cat_lbl = CATEGORY_LABELS_PT.get(query_category, query_category).lower()
     cor_lbl = str(query_color or "neutra").replace("_", " ")
@@ -286,23 +234,33 @@ def build_look_explanation(
     comp_colors_uniq = list(dict.fromkeys([c for c in comp_colors if c]))
     paleta_txt = ", ".join(comp_colors_uniq[:3]) if comp_colors_uniq else "tons neutros"
 
-    parts = [
-        f"A peça-âncora ({cat_lbl} em tom {cor_lbl}, perfil {style_lbl}) foi harmonizada para a ocasião {occ_lbl}.",
-        f"As 3 caixas complementares constroem uma paleta {dom_harmony.lower()} ({paleta_txt}), equilibrando contraste visual e coerência estética dos pés à cabeça.",
-    ]
+    if locked_slots and len(locked_slots) > 1:
+        locked_names = ", ".join(CATEGORY_LABELS_PT.get(s, s).lower() for s in locked_slots)
+        parts = [
+            f"As {len(locked_slots)} peças travadas ({locked_names}) guiaram a re-harmonização para a ocasião {occ_lbl}.",
+            f"As caixas restantes fecham uma paleta {dom_harmony.lower()} ({paleta_txt}) com equilíbrio visual.",
+        ]
+    else:
+        parts = [
+            f"A peça-âncora ({cat_lbl} em {cor_lbl}, perfil {style_lbl}) foi harmonizada para a ocasião {occ_lbl}.",
+            f"As 3 caixas complementares constroem paleta {dom_harmony.lower()} ({paleta_txt}), equilibrando contraste e estilo.",
+        ]
+
     if text_adjustment.strip():
         parts.append(
-            f"O ajuste multimodal (\"{text_adjustment.strip()}\") reorientou o Fashion-CLIP para silhuetas alinhadas ao pedido."
+            f"O ajuste multimodal (\"{text_adjustment.strip()}\") reorientou o Fashion-CLIP ao seu pedido."
+        )
+    elif used_neural_scorer:
+        parts.append(
+            "O ranqueamento combina o Scorer Neural Polyvore, Prompt Ensemble com Negative Prompting e diversidade MMR."
         )
     else:
-        parts.append(
-            "A seleção aplica diversidade MMR com 3 opções distintas por caixa."
-        )
+        parts.append("A seleção aplica diversidade MMR com 3 opções distintas por caixa.")
     return " ".join(parts)
 
 
 class FashionVisualRecommender:
-    """Motor unificado V2 de Consultoria de Estilo Visual, Manequim em 4 Caixas e Busca Foto+Texto."""
+    """Motor unificado V3 de Consultoria de Estilo, Compatibilidade Neural Polyvore e Trava Multi-Peça."""
 
     def __init__(
         self,
@@ -311,6 +269,7 @@ class FashionVisualRecommender:
         hsv_descriptors: np.ndarray | None = None,
         faiss_index: Any = None,
         source_mode: str = "full_local",
+        compatibility_scorer: PolyvoreCompatibilityScorer | None = None,
     ) -> None:
         self.df = catalog_df.reset_index(drop=True).copy()
         if "ocasiao_base" not in self.df.columns:
@@ -329,6 +288,14 @@ class FashionVisualRecommender:
         self.source_mode = source_mode
         self._id_to_pos = {str(iid): i for i, iid in enumerate(self.df["item_id"])}
 
+        # Carrega Scorer Neural Polyvore automaticamente se a dimensão for compatível (512-d)
+        if compatibility_scorer is not None:
+            self.compat_scorer = compatibility_scorer
+        elif int(self.clip_embs.shape[1]) == 512:
+            self.compat_scorer = PolyvoreCompatibilityScorer.load(POLYVORE_SCORER_NPZ)
+        else:
+            self.compat_scorer = None
+
         if faiss_index is not None:
             self._faiss = faiss_index
         elif _FAISS_AVAILABLE:
@@ -344,6 +311,10 @@ class FashionVisualRecommender:
         norms = np.where(norms > 1e-12, norms, 1.0)
         return (mat / norms).astype(np.float32)
 
+    def get_item_embedding(self, item_id: str) -> np.ndarray | None:
+        pos = self._id_to_pos.get(str(item_id))
+        return self.clip_embs[pos] if pos is not None else None
+
     @classmethod
     def load_from_disk(
         cls,
@@ -355,8 +326,7 @@ class FashionVisualRecommender:
         cloud_parquet_path: Path = CATALOG_CLOUD_PARQUET,
         demo_npz_path: Path = DEMO_EMBEDDINGS_NPZ,
     ) -> "FashionVisualRecommender":
-        """Carrega índice completo local (~7.000 peças) ou pacote leve Cloud (1.000 peças, < 1,8 MB)."""
-        # 1. Tenta modo local completo (~7.000 peças em catalogo_completo.parquet ou arquivo explícito)
+        """Carrega índice completo local (~7.026 peças) ou pacote leve Cloud (1.000 peças, < 1,8 MB)."""
         local_cat = catalog_parquet or (CATALOG_FULL_PARQUET if CATALOG_FULL_PARQUET.exists() else CATALOG_PARQUET)
         if local_cat.exists() and full_emb_path.exists():
             full_df = pd.read_parquet(local_cat)
@@ -383,7 +353,6 @@ class FashionVisualRecommender:
                 f_idx = faiss.read_index(str(full_faiss_path)) if (_FAISS_AVAILABLE and full_faiss_path.exists()) else None
                 return cls(full_df, clip_arr, hsv_arr, faiss_index=f_idx, source_mode="full_local")
 
-        # 2. Fallback automático para Cloud (Streamlit Community Cloud / Hugging Face Spaces)
         if demo_npz_path.exists():
             npz = np.load(demo_npz_path, allow_pickle=False)
             demo_ids = [str(x) for x in npz["item_ids"].tolist()]
@@ -397,9 +366,7 @@ class FashionVisualRecommender:
             hsv_arr = npz["hsv_f16"][keep_pos].astype(np.float32) if "hsv_f16" in npz else None
             return cls(sub, clip_arr, hsv_arr, faiss_index=None, source_mode="cloud_demo_f16")
 
-        raise FileNotFoundError(
-            "Nenhum índice de embeddings encontrado. Execute 'python -m src.embeddings' primeiro."
-        )
+        raise FileNotFoundError("Nenhum índice de embeddings encontrado. Execute 'python -m src.embeddings' primeiro.")
 
     def search_similar(
         self,
@@ -485,42 +452,91 @@ class FashionVisualRecommender:
         query_gender: str = "unissex",
         occasion: str = "casual_dia",
         occasion_vec: np.ndarray | None = None,
+        occasion_neg_vec: np.ndarray | None = None,
         composed_query_vec: np.ndarray | None = None,
         text_adjustment: str = "",
+        locked_pieces: dict[str, dict[str, Any]] | None = None,
         n_alternatives: int = 3,
-        lambda_mmr: float = 0.72,
+        lambda_mmr: float = 0.70,
         exclude_item_id: str | None = None,
+        use_neural_scorer: bool = True,
     ) -> dict[str, Any]:
-        """Monta Look Completo em 4 Caixas com ocasião zero-shot, Foto+Texto, cor, gênero e MMR."""
+        """Monta/Re-harmoniza o Manequim em 4 Caixas com Polyvore Neural Scorer, trava multi-peça e Negative Prompting."""
         active_vec = composed_query_vec if composed_query_vec is not None else query_clip_vec
         q_c = np.asarray(active_vec, dtype=np.float32).reshape(-1)
         q_c = q_c / max(float(np.linalg.norm(q_c)), 1e-12)
 
-        all_clip_sim = (self.clip_embs @ q_c).astype(np.float64)
+        # Consolida TODAS as peças travadas (peça principal + eventuais caixas travadas pelo usuário)
+        anchor_vecs_list: list[np.ndarray] = [q_c]
+        anchor_colors: list[str] = [str(query_color or "preto")]
+        anchor_styles: list[str] = [str(query_style or "smart_casual")]
+        locked_slots: set[str] = {query_category}
+        excluded_ids: set[str] = set()
+        if exclude_item_id:
+            excluded_ids.add(str(exclude_item_id))
+
+        used_sources: set[str] = set()
+        if exclude_item_id and exclude_item_id in self._id_to_pos:
+            used_sources.add(str(self.df.iloc[self._id_to_pos[exclude_item_id]]["fonte_dados"]))
+
+        if locked_pieces:
+            for slot_k, l_info in locked_pieces.items():
+                if slot_k not in CATEGORIES or slot_k == query_category:
+                    continue
+                locked_slots.add(slot_k)
+                l_vec = l_info.get("clip_vec")
+                if l_vec is None and l_info.get("item_id"):
+                    l_vec = self.get_item_embedding(str(l_info["item_id"]))
+                if l_vec is not None:
+                    v_l = np.asarray(l_vec, dtype=np.float32).reshape(-1)
+                    v_l = v_l / max(float(np.linalg.norm(v_l)), 1e-12)
+                    anchor_vecs_list.append(v_l)
+                if l_info.get("cor_dominante"):
+                    anchor_colors.append(str(l_info["cor_dominante"]))
+                if l_info.get("estilo"):
+                    anchor_styles.append(str(l_info["estilo"]))
+                if l_info.get("item_id"):
+                    excluded_ids.add(str(l_info["item_id"]))
+                if l_info.get("fonte_dados"):
+                    used_sources.add(str(l_info["fonte_dados"]))
+
+        anchor_mat = np.vstack(anchor_vecs_list).astype(np.float32)  # (K, D)
+        mean_anchor = anchor_mat.mean(axis=0)
+        mean_anchor = mean_anchor / max(float(np.linalg.norm(mean_anchor)), 1e-12)
+
+        all_clip_sim = (self.clip_embs @ mean_anchor).astype(np.float64)
         c_min, c_max = float(all_clip_sim.min()), float(all_clip_sim.max())
         clip_norm = (all_clip_sim - c_min) / max(c_max - c_min, 1e-6)
 
-        # Afinidade zero-shot de ocasião no espaço Fashion-CLIP (quando occasion_vec é fornecido)
+        # Prompt Ensemble + Negative Prompting na ocasião selecionada
         if occasion_vec is not None:
-            o_v = np.asarray(occasion_vec, dtype=np.float32).reshape(-1)
-            o_v = o_v / max(float(np.linalg.norm(o_v)), 1e-12)
-            raw_occ = (self.clip_embs @ o_v).astype(np.float64)
+            o_pos = np.asarray(occasion_vec, dtype=np.float32).reshape(-1)
+            o_pos = o_pos / max(float(np.linalg.norm(o_pos)), 1e-12)
+            raw_occ = (self.clip_embs @ o_pos).astype(np.float64)
+            if occasion_neg_vec is not None:
+                o_neg = np.asarray(occasion_neg_vec, dtype=np.float32).reshape(-1)
+                o_neg = o_neg / max(float(np.linalg.norm(o_neg)), 1e-12)
+                raw_occ = raw_occ - 0.35 * (self.clip_embs @ o_neg).astype(np.float64)
             o_min, o_max = float(raw_occ.min()), float(raw_occ.max())
             occ_clip_norm = (raw_occ - o_min) / max(o_max - o_min, 1e-6)
         else:
             occ_clip_norm = None
 
+        neural_active = bool(use_neural_scorer and self.compat_scorer is not None and anchor_mat.shape[1] == 512)
         allowed_genders = _compatible_genders(query_gender)
-        comp_categories = [c for c in CATEGORIES if c != query_category]
+        comp_categories = [c for c in CATEGORIES if c not in locked_slots]
 
         look_principal: dict[str, dict[str, Any]] = {}
         alternativas: dict[str, list[dict[str, Any]]] = {}
+
+        # Mantém peças travadas extras já registradas em look_principal caso o chamador precise delas
+        picked_sources_in_look: set[str] = set(used_sources)
+        picked_stores_in_look: set[str] = set()
 
         for cat in comp_categories:
             mask = (self.df["categoria"].to_numpy() == cat) & (
                 self.df["genero_alvo"].isin(allowed_genders).to_numpy()
             )
-            # Higiene semântica para a caixa Acessório: evita peças de vestuário com palavra ambígua no título (ex.: 'Blusa Lenço')
             if cat == "acessorio":
                 low_titles = self.df["titulo"].astype(str).str.lower()
                 non_garment = ~low_titles.str.contains(
@@ -529,59 +545,104 @@ class FashionVisualRecommender:
                 )
                 if (mask & non_garment.to_numpy()).sum() >= n_alternatives:
                     mask &= non_garment.to_numpy()
-            if exclude_item_id and exclude_item_id in self._id_to_pos:
-                mask[self._id_to_pos[exclude_item_id]] = False
+            for eid in excluded_ids:
+                if eid in self._id_to_pos:
+                    mask[self._id_to_pos[eid]] = False
 
             cand_idx = np.flatnonzero(mask)
             if len(cand_idx) == 0:
                 mask = self.df["categoria"].to_numpy() == cat
-                if exclude_item_id and exclude_item_id in self._id_to_pos:
-                    mask[self._id_to_pos[exclude_item_id]] = False
+                for eid in excluded_ids:
+                    if eid in self._id_to_pos:
+                        mask[self._id_to_pos[eid]] = False
                 cand_idx = np.flatnonzero(mask)
             if len(cand_idx) == 0:
                 alternativas[cat] = []
                 continue
 
-            # Pré-filtro rápido dos top-180 candidatos por afinidade visual + ocasião para manter baixa latência em 7k itens
-            if len(cand_idx) > 180:
-                quick_s = clip_norm[cand_idx] + (0.55 * occ_clip_norm[cand_idx] if occ_clip_norm is not None else 0.0)
-                top_local = np.argsort(-quick_s)[:180]
-                cand_idx = cand_idx[top_local]
+            # Pré-filtro balanceado entre fontes (garante presença de BR + HF no pool candidato!)
+            if len(cand_idx) > 220:
+                quick_s = clip_norm[cand_idx] + (0.60 * occ_clip_norm[cand_idx] if occ_clip_norm is not None else 0.0)
+                src_arr = self.df.iloc[cand_idx]["fonte_dados"].to_numpy()
+                br_local = np.flatnonzero(src_arr == "webscraping_br")
+                hf_local = np.flatnonzero(src_arr != "webscraping_br")
+                keep_local: list[int] = []
+                if len(br_local) > 0 and len(hf_local) > 0:
+                    keep_local.extend(br_local[np.argsort(-quick_s[br_local])[:110]].tolist())
+                    keep_local.extend(hf_local[np.argsort(-quick_s[hf_local])[:110]].tolist())
+                else:
+                    keep_local = np.argsort(-quick_s)[:220].tolist()
+                cand_idx = cand_idx[np.asarray(keep_local, dtype=np.int64)]
+
+            # Compatibilidade neural Polyvore vetorizada (< 0,5 ms para 220 candidatos!)
+            if neural_active and self.compat_scorer is not None:
+                nn_probs = self.compat_scorer.score_candidates_against_anchors(
+                    anchor_mat, self.clip_embs[cand_idx]
+                )
+            else:
+                nn_probs = None
 
             rel_scores = np.zeros(len(cand_idx), dtype=np.float64)
             harmony_labels: list[str] = []
             harmony_vals: list[float] = []
             style_vals: list[float] = []
             occ_vals: list[float] = []
+            polyvore_vals: list[float] = []
 
             for i_pos, global_i in enumerate(cand_idx):
                 row = self.df.iloc[int(global_i)]
-                h_score, h_lbl = color_harmony_score(query_color, str(row["cor_dominante"]))
-                st_score = style_compatibility_score(query_style, str(row["estilo"]))
-                o_prior = occasion_prior_score(
-                    occasion,
-                    str(row["estilo"]),
-                    str(row.get("ocasiao_base") or ""),
-                )
+                cand_col = str(row["cor_dominante"])
+                cand_st = str(row["estilo"])
+
+                # Média de harmonia cromática e estilo contra TODAS as peças travadas
+                h_pairs = [color_harmony_score(ac, cand_col) for ac in anchor_colors]
+                h_score = float(np.mean([p[0] for p in h_pairs]))
+                h_lbl = h_pairs[0][1]
+
+                st_score = float(np.mean([style_compatibility_score(ast, cand_st) for ast in anchor_styles]))
+                o_prior = occasion_prior_score(occasion, cand_st, str(row.get("ocasiao_base") or ""))
                 if occ_clip_norm is not None:
-                    o_score = 0.65 * float(occ_clip_norm[int(global_i)]) + 0.35 * o_prior
+                    o_score = 0.68 * float(occ_clip_norm[int(global_i)]) + 0.32 * o_prior
                 else:
                     o_score = o_prior
 
-                rel = (
-                    0.38 * float(clip_norm[int(global_i)])
-                    + 0.24 * o_score
-                    + 0.16 * st_score
-                    + 0.22 * h_score
-                )
-                rel_scores[i_pos] = rel
+                # Bônus leve de diversidade multi-acervo (reduz viés de fundo BR vs HF)
+                cand_src = str(row.get("fonte_dados") or "")
+                cand_store = str(row.get("loja") or "")
+                cross_domain_bonus = 0.035 if (picked_sources_in_look and cand_src not in picked_sources_in_look) else 0.0
+                new_store_bonus = 0.015 if (picked_stores_in_look and cand_store not in picked_stores_in_look) else 0.0
+
+                if nn_probs is not None:
+                    pv_s = float(nn_probs[i_pos])
+                    rel = (
+                        0.26 * pv_s
+                        + 0.18 * float(clip_norm[int(global_i)])
+                        + 0.24 * o_score
+                        + 0.20 * h_score
+                        + 0.12 * st_score
+                        + cross_domain_bonus
+                        + new_store_bonus
+                    )
+                else:
+                    pv_s = float(clip_norm[int(global_i)])
+                    rel = (
+                        0.38 * float(clip_norm[int(global_i)])
+                        + 0.24 * o_score
+                        + 0.16 * st_score
+                        + 0.22 * h_score
+                        + cross_domain_bonus
+                        + new_store_bonus
+                    )
+
+                rel_scores[i_pos] = min(1.0, rel)
                 harmony_labels.append(h_lbl)
                 harmony_vals.append(h_score)
                 style_vals.append(st_score)
                 occ_vals.append(o_score)
+                polyvore_vals.append(pv_s)
 
-            # Seleção MMR garantindo 3 opções visualmente distintas por caixa do manequim
-            pool_order = np.argsort(-rel_scores)[: min(45, len(cand_idx))]
+            # Seleção MMR com diversidade visual + diversidade de fonte/loja nas 3 opções por caixa
+            pool_order = np.argsort(-rel_scores)[: min(55, len(cand_idx))]
             selected_local: list[int] = []
             selected_global: list[int] = []
 
@@ -601,10 +662,15 @@ class FashionVisualRecommender:
                             and self.df.iloc[sg]["cor_dominante"] == self.df.iloc[g_i]["cor_dominante"]
                             for sg in selected_global
                         ) else 0.0
+                        same_src_pen = 0.04 if all(
+                            self.df.iloc[sg]["fonte_dados"] == self.df.iloc[g_i]["fonte_dados"]
+                            for sg in selected_global
+                        ) else 0.0
                         mmr_val = (
                             lambda_mmr * float(rel_scores[int(loc_i)])
                             - (1.0 - lambda_mmr) * float(np.max(sims_to_sel))
                             - same_sub_pen
+                            - same_src_pen
                         )
                     if mmr_val > best_mmr:
                         best_mmr = mmr_val
@@ -620,6 +686,7 @@ class FashionVisualRecommender:
                 rec = self.df.iloc[g_i].to_dict()
                 rec["rank_alternativa"] = rank_alt
                 rec["compatibility_score"] = round(float(rel_scores[loc_i]), 4)
+                rec["polyvore_neural_score"] = round(float(polyvore_vals[loc_i]), 4)
                 rec["harmony_score"] = round(float(harmony_vals[loc_i]), 4)
                 rec["harmony_label"] = harmony_labels[loc_i]
                 rec["style_score"] = round(float(style_vals[loc_i]), 4)
@@ -629,18 +696,20 @@ class FashionVisualRecommender:
             alternativas[cat] = slot_items
             if slot_items:
                 look_principal[cat] = slot_items[0]
+                picked_sources_in_look.add(str(slot_items[0].get("fonte_dados") or ""))
+                picked_stores_in_look.add(str(slot_items[0].get("loja") or ""))
 
         mean_harmony = round(
-            float(np.mean([it["harmony_score"] for it in look_principal.values()])) if look_principal else 0.0,
-            4,
+            float(np.mean([it["harmony_score"] for it in look_principal.values()])) if look_principal else 0.0, 4
         )
         mean_style = round(
-            float(np.mean([it["style_score"] for it in look_principal.values()])) if look_principal else 0.0,
-            4,
+            float(np.mean([it["style_score"] for it in look_principal.values()])) if look_principal else 0.0, 4
         )
         mean_occ = round(
-            float(np.mean([it["occasion_score"] for it in look_principal.values()])) if look_principal else 0.0,
-            4,
+            float(np.mean([it["occasion_score"] for it in look_principal.values()])) if look_principal else 0.0, 4
+        )
+        mean_pv = round(
+            float(np.mean([it["polyvore_neural_score"] for it in look_principal.values()])) if look_principal else 0.0, 4
         )
 
         paleta_hex = [
@@ -655,6 +724,8 @@ class FashionVisualRecommender:
             occasion=occasion,
             look_principal=look_principal,
             text_adjustment=text_adjustment,
+            locked_slots=sorted(locked_slots),
+            used_neural_scorer=neural_active,
         )
 
         return {
@@ -665,11 +736,14 @@ class FashionVisualRecommender:
             "occasion": occasion,
             "occasion_label": OCCASION_LABELS_PT.get(occasion, occasion),
             "text_adjustment": text_adjustment,
+            "locked_slots": sorted(locked_slots),
+            "used_neural_scorer": neural_active,
             "look_principal": look_principal,
             "alternativas_por_categoria": alternativas,
             "paleta_complementos_hex": list(dict.fromkeys(paleta_hex)),
             "harmonia_cromatica_media": mean_harmony,
             "coerencia_estilo_media": mean_style,
             "coerencia_ocasiao_media": mean_occ,
+            "compatibilidade_polyvore_media": mean_pv,
             "explicacao_look": explanation,
         }
