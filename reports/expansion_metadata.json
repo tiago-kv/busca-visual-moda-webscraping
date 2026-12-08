@@ -1,25 +1,26 @@
 {
-  "gerado_em_utc": "2026-12-08T14:18:40Z",
-  "versao": "V4_Vitrine_100pct_HD",
-  "duracao_segundos": 96.79,
-  "dataset_externo_hd": "benitomartin/fashion-product-images-small-900x1200 (shard 0, 900x1200 px)",
-  "total_pecas_unificado_hd": 6349,
+  "gerado_em_utc": "2026-12-08T16:43:32Z",
+  "versao": "V4.1_Vitrine_HD_Alta_Variedade",
+  "duracao_segundos": 390.35,
+  "dataset_externo_hd": "benitomartin/fashion-product-images-small-900x1200 (shards 0..3, 900x1200 px)",
+  "total_pecas_unificado_hd": 10361,
   "pecas_webscraping_br_hd": 5017,
   "total_marcas_br": 18,
-  "pecas_hf_hd_900x1200": 1332,
-  "rejeitadas_quality_gate_hf": 5,
+  "pecas_hf_hd_900x1200": 5344,
+  "rejeitadas_quality_gate_hf": 30,
   "resolucao_minima_exibicao_px": 408,
   "resolucao_mediana_largura_px": 900,
   "por_categoria": {
-    "superior": 2143,
-    "calcado": 1597,
-    "inferior": 1543,
-    "acessorio": 1066
+    "superior": 2994,
+    "calcado": 2897,
+    "acessorio": 2390,
+    "inferior": 2080
   },
   "por_genero": {
-    "feminino": 3057,
-    "masculino": 2633,
-    "unissex": 659
+    "feminino": 4842,
+    "masculino": 4515,
+    "unissex": 1004
   },
-  "tamanho_completo_kb": 1098.03
+  "subcategorias_distintas": 90,
+  "tamanho_completo_kb": 1346.96
 }

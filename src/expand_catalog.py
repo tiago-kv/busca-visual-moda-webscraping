@@ -1,14 +1,13 @@
-"""Expansão V4 (Vitrine 100% HD): 18 Vitrines Brasileiras HD + Dataset Aberto HF 900x1200 px.
+"""Expansão V4.1 (Alta Variedade HD): 18 Vitrines BR HD + 4 Shards HD 900x1200 do Hugging Face (~11.000 peças).
 
-Substitui as fotos antigas de 60x80 px do `ashraq/fashion-product-images-small` na vitrine
-pelo dataset aberto em alta definição `benitomartin/fashion-product-images-small-900x1200`
-(900x1200 px nativos!), combinando:
-- ~5.000 peças reais HD coletadas eticamente em 18 marcas brasileiras (`catalogo_br_hd.parquet`);
-- ~1.500 peças HD (900x1200 px) do 1º shard do Hugging Face, todas aprovadas no
-  Visual Quality Gate (`min(w, h) >= 360 px`, nitidez Laplaciano, Auto-Trim editorial e
-  miniaturas locais nítidas 384x384 px).
+Combina:
+- 5.017 peças reais HD das 18 marcas brasileiras (`data/processed/catalogo_br_hd.parquet`);
+- ~6.000 peças HD (900x1200 px nativos!) extraídas dos shards 0..3 de
+  `benitomartin/fashion-product-images-small-900x1200`, com foco reforçado em
+  `acessorio`, `calcado` e `inferior` para máxima variedade de silhuetas, cores e estilos.
 
-Resultado: `data/processed/catalogo_completo.parquet` (~6.500 peças 100% HD `display_eligible=True`).
+Todas as imagens passam pelo Visual Quality Gate (`>= 360px` + nitidez Laplaciano),
+Auto-Trim Editorial (`384x384` `quality=88`) e Máscara de Cor YCbCr.
 
 Uso:
     python -m src.expand_catalog --force
@@ -69,13 +68,15 @@ _HF_EXCLUDED_SUBS = {
     "Hair", "Free Gifts", "Vouchers",
 }
 
-# Cotas balanceadas para ~1.500 peças HD 900x1200 do 1º shard do HF
+# Cotas expandidas focadas em variedade real nos 4 slots (reforçando Acessório, Calçado e Inferior!)
 DEFAULT_HF_HD_QUOTAS: dict[str, int] = {
-    "superior": 450,
-    "inferior": 350,
-    "calcado": 400,
-    "acessorio": 300,
+    "superior": 1300,
+    "inferior": 1650,
+    "calcado": 1700,
+    "acessorio": 1650,
 }
+
+DEFAULT_NUM_SHARDS = 4  # Shards 0, 1, 2, 3 (~12.600 candidatos HD 900x1200)
 
 _USAGE_TO_STYLE: dict[str, str] = {
     "Casual": "basico_casual",
@@ -159,22 +160,32 @@ def _build_session() -> requests.Session:
     return session
 
 
-def _download_hf_hd_shard(dst: Path, force: bool = False) -> Path:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if dst.exists() and not force and dst.stat().st_size > 100_000_000:
-        return dst
+def _download_hf_hd_shards(
+    hf_raw_dir: Path,
+    num_shards: int = DEFAULT_NUM_SHARDS,
+    force: bool = False,
+) -> list[Path]:
+    hf_raw_dir.mkdir(parents=True, exist_ok=True)
     session = _build_session()
-    api_resp = session.get(HF_FASHION_HD_PARQUET_API, timeout=20)
+    api_resp = session.get(HF_FASHION_HD_PARQUET_API, timeout=25)
     api_resp.raise_for_status()
-    shard0_url = api_resp.json()["default"]["train"][0]
-    print(f"Baixando shard HD 900x1200: {shard0_url}")
-    with session.get(shard0_url, stream=True, timeout=300) as resp:
-        resp.raise_for_status()
-        with dst.open("wb") as f:
-            for chunk in resp.iter_content(chunk_size=1 << 19):
-                if chunk:
-                    f.write(chunk)
-    return dst
+    urls = api_resp.json()["default"]["train"][:num_shards]
+
+    paths: list[Path] = []
+    for s_idx, url in enumerate(urls):
+        dst = hf_raw_dir / f"hf_fashion_hd_900x1200_shard{s_idx}.parquet"
+        if not dst.exists() or force or dst.stat().st_size < 100_000_000:
+            print(f"Baixando shard HD {s_idx}/{len(urls)-1} (900x1200): {url}", flush=True)
+            with session.get(url, stream=True, timeout=360) as resp:
+                resp.raise_for_status()
+                with dst.open("wb") as f:
+                    for chunk in resp.iter_content(chunk_size=1 << 19):
+                        if chunk:
+                            f.write(chunk)
+        else:
+            print(f"Shard HD {s_idx} já em cache local ({dst.stat().st_size/1e6:.1f} MB)", flush=True)
+        paths.append(dst)
+    return paths
 
 
 def _extract_image_bytes(img_cell: Any) -> bytes | None:
@@ -193,9 +204,10 @@ def expand_catalog_with_hf(
     hf_raw_dir: Path = HF_RAW_DIR,
     meta_json: Path = EXPAND_META_JSON,
     quotas: dict[str, int] | None = None,
+    num_shards: int = DEFAULT_NUM_SHARDS,
     force: bool = False,
 ) -> pd.DataFrame:
-    """Unifica as 18 vitrines BR HD (~5.000 peças) com ~1.500 peças HD 900x1200 do Hugging Face."""
+    """Unifica as 18 vitrines BR HD (5.017 peças) com ~6.000 peças HD 900x1200 de 4 shards do HF."""
     if out_full_parquet.exists() and not force:
         return pd.read_parquet(out_full_parquet)
 
@@ -204,7 +216,7 @@ def expand_catalog_with_hf(
     active_quotas = quotas or DEFAULT_HF_HD_QUOTAS
     rng = np.random.default_rng(RANDOM_STATE)
 
-    # 1. Carrega acervo brasileiro HD (18 marcas)
+    # 1. Carrega acervo brasileiro HD (18 marcas = 5.017 peças)
     src_br = br_hd_parquet or (CATALOG_BR_HD_PARQUET if CATALOG_BR_HD_PARQUET.exists() else CATALOG_PARQUET)
     scraped_df = pd.read_parquet(src_br).copy()
     scraped_df["fonte_dados"] = "webscraping_br"
@@ -218,46 +230,56 @@ def expand_catalog_with_hf(
         scraped_df["quality_score"] = 0.88
         scraped_df["display_eligible"] = True
 
-    # 2. Baixa 1º shard do dataset aberto HD 900x1200 (~3.148 linhas, 900x1200 px nativos!)
-    pq_path = _download_hf_hd_shard(hf_raw_dir / "hf_fashion_hd_900x1200_shard0.parquet", force=False)
+    # 2. Baixa shards 0..3 do dataset aberto HD 900x1200 (~12.600 candidatos)
+    shard_paths = _download_hf_hd_shards(hf_raw_dir, num_shards=num_shards, force=False)
 
     meta_cols = ["id", "gender", "masterCategory", "subCategory", "articleType", "baseColour", "usage", "productDisplayName"]
-    meta_tbl = pq.read_table(pq_path, columns=meta_cols).to_pandas()
-
     mapped_rows: list[dict[str, Any]] = []
-    for row_idx, r in enumerate(meta_tbl.itertuples(index=False)):
-        cat, subcat, gen, est, oca = map_hf_row_to_taxonomy(
-            r.masterCategory, r.subCategory, r.articleType, r.gender, r.usage
-        )
-        if cat is None or not str(r.productDisplayName or "").strip():
-            continue
-        mapped_rows.append(
-            {
-                "row_idx": row_idx,
-                "hf_id": int(r.id),
-                "titulo": str(r.productDisplayName).strip(),
-                "categoria": cat,
-                "subcategoria": subcat,
-                "genero_alvo": gen,
-                "estilo": est,
-                "ocasiao_base": oca,
-                "usage_hf": str(r.usage or "Casual"),
-            }
-        )
+    seen_hf_ids: set[int] = set()
+
+    for s_idx, pq_path in enumerate(shard_paths):
+        meta_tbl = pq.read_table(pq_path, columns=meta_cols).to_pandas()
+        for row_idx, r in enumerate(meta_tbl.itertuples(index=False)):
+            hf_id = int(r.id)
+            if hf_id in seen_hf_ids:
+                continue
+            cat, subcat, gen, est, oca = map_hf_row_to_taxonomy(
+                r.masterCategory, r.subCategory, r.articleType, r.gender, r.usage
+            )
+            if cat is None or not str(r.productDisplayName or "").strip():
+                continue
+            seen_hf_ids.add(hf_id)
+            mapped_rows.append(
+                {
+                    "shard_idx": s_idx,
+                    "row_idx": row_idx,
+                    "hf_id": hf_id,
+                    "titulo": str(r.productDisplayName).strip(),
+                    "categoria": cat,
+                    "subcategoria": subcat,
+                    "genero_alvo": gen,
+                    "estilo": est,
+                    "ocasiao_base": oca,
+                    "usage_hf": str(r.usage or "Casual"),
+                }
+            )
 
     cand_df = pd.DataFrame(mapped_rows)
 
+    # Amostragem estratificada por (categoria, subcategoria, genero_alvo) para MÁXIMA variedade de tipos!
     selected_parts: list[pd.DataFrame] = []
     for cat, q_cat in active_quotas.items():
         sub_c = cand_df[cand_df["categoria"] == cat]
         if len(sub_c) <= q_cat:
             selected_parts.append(sub_c)
             continue
-        gen_groups = list(sub_c.groupby("genero_alvo"))
-        per_g = max(1, q_cat // len(gen_groups))
+
+        # Equilibra primeiro entre todas as subcategorias (ex.: relógios, óculos, bolsas, cintos, bonés)
+        sub_groups = list(sub_c.groupby(["subcategoria", "genero_alvo"]))
+        per_sg = max(1, q_cat // max(1, len(sub_groups)))
         chosen_idx: list[int] = []
-        for _, gdf in gen_groups:
-            take = min(len(gdf), per_g)
+        for _, gdf in sub_groups:
+            take = min(len(gdf), per_sg)
             chosen_idx.extend(rng.choice(gdf.index.to_numpy(), size=take, replace=False).tolist())
         if len(chosen_idx) < q_cat:
             rem = sub_c.index.difference(chosen_idx).to_numpy()
@@ -265,74 +287,84 @@ def expand_catalog_with_hf(
                 chosen_idx.extend(rng.choice(rem, size=min(len(rem), q_cat - len(chosen_idx)), replace=False).tolist())
         selected_parts.append(sub_c.loc[chosen_idx[:q_cat]])
 
-    sel_df = pd.concat(selected_parts, ignore_index=True).sort_values("row_idx").reset_index(drop=True)
-    needed_rows = set(sel_df["row_idx"].tolist())
-    meta_by_row = {int(r["row_idx"]): r for r in sel_df.to_dict(orient="records")}
+    sel_df = pd.concat(selected_parts, ignore_index=True).sort_values(["shard_idx", "row_idx"]).reset_index(drop=True)
 
-    # 3. Extrai apenas as imagens HD selecionadas, aplica Visual Quality Gate + Auto-Trim e salva 384x384 nítido
-    pf = pq.ParquetFile(pq_path)
+    # 3. Extrai imagens HD shard a shard (baixo uso de RAM), reaproveitando thumbs HD já salvos!
     hf_records: list[dict[str, Any]] = []
     rejected_quality = 0
-    global_row = 0
 
-    for rg_idx in range(pf.num_row_groups):
-        rg_meta = pf.metadata.row_group(rg_idx)
-        rg_end = global_row + rg_meta.num_rows
-        if not any(global_row <= r_i < rg_end for r_i in needed_rows):
-            global_row = rg_end
+    for s_idx, pq_path in enumerate(shard_paths):
+        sub_sel = sel_df[sel_df["shard_idx"] == s_idx]
+        if sub_sel.empty:
             continue
+        needed_rows = set(sub_sel["row_idx"].tolist())
+        meta_by_row = {int(r["row_idx"]): r for r in sub_sel.to_dict(orient="records")}
 
-        img_col = pf.read_row_group(rg_idx, columns=["image"]).column("image").to_pylist()
-        for local_i, img_cell in enumerate(img_col):
-            cur_r = global_row + local_i
-            if cur_r not in meta_by_row:
+        pf = pq.ParquetFile(pq_path)
+        global_row = 0
+        for rg_idx in range(pf.num_row_groups):
+            rg_meta = pf.metadata.row_group(rg_idx)
+            rg_end = global_row + rg_meta.num_rows
+            if not any(global_row <= r_i < rg_end for r_i in needed_rows):
+                global_row = rg_end
                 continue
-            m = meta_by_row[cur_r]
-            item_id = f"hfhd_{m['hf_id']}"
-            thumb_path = thumbs_dir / f"{item_id}.jpg"
-            try:
-                raw_bytes = _extract_image_bytes(img_cell)
-                if not raw_bytes:
-                    continue
-                orig_img = Image.open(BytesIO(raw_bytes)).convert("RGB")
-                ow, oh = orig_img.size
-                q_info = assess_image_quality(orig_img, orig_w=ow, orig_h=oh)
-                if not q_info["display_eligible"]:
-                    rejected_quality += 1
-                    continue
 
-                saved_img = save_hd_local_thumb(orig_img, thumb_path, size=THUMB_SIZE)
-                cor_nome, hex_dom, paleta = extract_garment_color_palette(saved_img)
+            img_col = pf.read_row_group(rg_idx, columns=["image"]).column("image").to_pylist()
+            for local_i, img_cell in enumerate(img_col):
+                cur_r = global_row + local_i
+                if cur_r not in meta_by_row:
+                    continue
+                m = meta_by_row[cur_r]
+                item_id = f"hfhd_{m['hf_id']}"
+                thumb_path = thumbs_dir / f"{item_id}.jpg"
+                try:
+                    if thumb_path.exists():
+                        saved_img = Image.open(thumb_path).convert("RGB")
+                        ow, oh, q_score = 900, 1200, 0.90
+                    else:
+                        raw_bytes = _extract_image_bytes(img_cell)
+                        if not raw_bytes:
+                            continue
+                        orig_img = Image.open(BytesIO(raw_bytes)).convert("RGB")
+                        ow, oh = orig_img.size
+                        q_info = assess_image_quality(orig_img, orig_w=ow, orig_h=oh)
+                        if not q_info["display_eligible"]:
+                            rejected_quality += 1
+                            continue
+                        q_score = q_info["quality_score"]
+                        saved_img = save_hd_local_thumb(orig_img, thumb_path, size=THUMB_SIZE)
 
-                hf_records.append(
-                    {
-                        "item_id": item_id,
-                        "fonte_dados": "hf_fashion_hd",
-                        "loja": "Acervo Editorial HD (HF)",
-                        "titulo": m["titulo"],
-                        "descricao_curta": f"{m['subcategoria'].replace('_', ' ').title()} • {m['usage_hf']} (HD {ow}x{oh})",
-                        "categoria": m["categoria"],
-                        "subcategoria": m["subcategoria"],
-                        "genero_alvo": m["genero_alvo"],
-                        "estilo": m["estilo"],
-                        "ocasiao_base": m["ocasiao_base"],
-                        "preco_brl": 0.0,
-                        "url_produto": "",
-                        "url_imagem": "",
-                        "cor_dominante": cor_nome,
-                        "hex_dominante": hex_dom,
-                        "paleta_hex": ",".join(paleta),
-                        "thumb_relpath": thumb_path.relative_to(PROJECT_ROOT).as_posix(),
-                        "img_b64": "",
-                        "orig_width": q_info["orig_width"],
-                        "orig_height": q_info["orig_height"],
-                        "quality_score": q_info["quality_score"],
-                        "display_eligible": True,
-                    }
-                )
-            except Exception:
-                continue
-        global_row = rg_end
+                    cor_nome, hex_dom, paleta = extract_garment_color_palette(saved_img)
+                    hf_records.append(
+                        {
+                            "item_id": item_id,
+                            "fonte_dados": "hf_fashion_hd",
+                            "loja": "Acervo Editorial HD (HF)",
+                            "titulo": m["titulo"],
+                            "descricao_curta": f"{m['subcategoria'].replace('_', ' ').title()} • {m['usage_hf']} (HD {ow}x{oh})",
+                            "categoria": m["categoria"],
+                            "subcategoria": m["subcategoria"],
+                            "genero_alvo": m["genero_alvo"],
+                            "estilo": m["estilo"],
+                            "ocasiao_base": m["ocasiao_base"],
+                            "preco_brl": 0.0,
+                            "url_produto": "",
+                            "url_imagem": "",
+                            "cor_dominante": cor_nome,
+                            "hex_dominante": hex_dom,
+                            "paleta_hex": ",".join(paleta),
+                            "thumb_relpath": thumb_path.relative_to(PROJECT_ROOT).as_posix(),
+                            "img_b64": "",
+                            "orig_width": ow,
+                            "orig_height": oh,
+                            "quality_score": q_score,
+                            "display_eligible": True,
+                        }
+                    )
+                except Exception:
+                    continue
+            global_row = rg_end
+        print(f"  Shard {s_idx} processado | acumulado HF HD: {len(hf_records):,} peças", flush=True)
 
     hf_df = pd.DataFrame(hf_records)
 
@@ -351,9 +383,9 @@ def expand_catalog_with_hf(
 
     meta = {
         "gerado_em_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "versao": "V4_Vitrine_100pct_HD",
+        "versao": "V4.1_Vitrine_HD_Alta_Variedade",
         "duracao_segundos": round(time.perf_counter() - t0, 2),
-        "dataset_externo_hd": "benitomartin/fashion-product-images-small-900x1200 (shard 0, 900x1200 px)",
+        "dataset_externo_hd": f"benitomartin/fashion-product-images-small-900x1200 (shards 0..{num_shards-1}, 900x1200 px)",
         "total_pecas_unificado_hd": int(len(full_df)),
         "pecas_webscraping_br_hd": int((full_df["fonte_dados"] == "webscraping_br").sum()),
         "total_marcas_br": int(scraped_df["loja"].nunique()),
@@ -363,6 +395,7 @@ def expand_catalog_with_hf(
         "resolucao_mediana_largura_px": int(full_df["orig_width"].median()),
         "por_categoria": full_df["categoria"].value_counts().to_dict(),
         "por_genero": full_df["genero_alvo"].value_counts().to_dict(),
+        "subcategorias_distintas": int(full_df["subcategoria"].nunique()),
         "tamanho_completo_kb": round(out_full_parquet.stat().st_size / 1024.0, 2),
     }
     meta_json.parent.mkdir(parents=True, exist_ok=True)
@@ -371,15 +404,17 @@ def expand_catalog_with_hf(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Unifica 18 vitrines BR HD + shard HD 900x1200 do HF.")
+    parser = argparse.ArgumentParser(description="Unifica 18 vitrines BR HD + 4 shards HD 900x1200 do HF.")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--shards", type=int, default=DEFAULT_NUM_SHARDS)
     args = parser.parse_args()
 
-    df = expand_catalog_with_hf(force=args.force)
+    df = expand_catalog_with_hf(force=args.force, num_shards=args.shards)
     print(
-        f"Catálogo HD V4 concluído: {len(df):,} peças 100% HD "
+        f"Catálogo HD V4.1 concluído: {len(df):,} peças 100% HD "
         f"(BR 18 marcas={int((df['fonte_dados']=='webscraping_br').sum()):,} | "
-        f"HF 900x1200={int((df['fonte_dados']=='hf_fashion_hd').sum()):,})"
+        f"HF 900x1200={int((df['fonte_dados']=='hf_fashion_hd').sum()):,}) | "
+        f"{df['subcategoria'].nunique()} subcategorias distintas"
     )
     print("Por categoria:", df["categoria"].value_counts().to_dict())
     print("Por gênero   :", df["genero_alvo"].value_counts().to_dict())
