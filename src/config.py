@@ -1,4 +1,4 @@
-"""Configurações centrais, taxonomia de moda e caminhos 100% portáteis via pathlib."""
+"""Configurações centrais V2, taxonomia de estilo/ocasiões e caminhos 100% portáteis."""
 
 from __future__ import annotations
 
@@ -11,27 +11,39 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 THUMBS_DIR = RAW_DATA_DIR / "thumbs"
+HF_RAW_DIR = RAW_DATA_DIR / "hf_fashion"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 INDEX_DIR = PROCESSED_DATA_DIR / "index"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 FIGURES_DIR = REPORTS_DIR / "figures"
 
-# Artefatos principais
-CATALOG_PARQUET = PROCESSED_DATA_DIR / "catalogo_moda.parquet"
-DEMO_EMBEDDINGS_NPZ = PROCESSED_DATA_DIR / "demo_embeddings_f16.npz"
+# Artefatos tabulares e vetoriais
+CATALOG_PARQUET = PROCESSED_DATA_DIR / "catalogo_moda.parquet"          # 2.026 peças raspadas (versionado, ~395 KB)
+CATALOG_FULL_PARQUET = PROCESSED_DATA_DIR / "catalogo_completo.parquet"  # ~7.000 peças unificadas (local, ignorado)
+CATALOG_CLOUD_PARQUET = PROCESSED_DATA_DIR / "catalogo_cloud.parquet"    # 1.000 peças balanceadas p/ Cloud (versionado)
+DEMO_EMBEDDINGS_NPZ = PROCESSED_DATA_DIR / "demo_embeddings_f16.npz"     # Embeddings f16 das 1.000 peças (versionado)
+
+FULL_ITEM_IDS_NPY = INDEX_DIR / "full_item_ids.npy"
 FULL_EMBEDDINGS_NPY = INDEX_DIR / "clip_embeddings_full.npy"
 FULL_HSV_NPY = INDEX_DIR / "hsv_descriptors_full.npy"
 FULL_FAISS_INDEX = INDEX_DIR / "catalog_clip.faiss"
 INDEX_META_JSON = INDEX_DIR / "index_meta.json"
 
 SCRAPING_META_JSON = REPORTS_DIR / "scraping_metadata.json"
+EXPAND_META_JSON = REPORTS_DIR / "expansion_metadata.json"
 EVAL_METRICS_JSON = REPORTS_DIR / "visual_eval_metrics.json"
+
+# Dataset aberto complementar no Hugging Face (Parquet público, sem autenticação)
+HF_FASHION_PARQUET_URLS: tuple[str, ...] = (
+    "https://huggingface.co/datasets/ashraq/fashion-product-images-small/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
+    "https://huggingface.co/datasets/ashraq/fashion-product-images-small/resolve/refs%2Fconvert%2Fparquet/default/train/0001.parquet",
+)
 
 # Modelos multimodais (Fashion-CLIP especializado em moda + fallback OpenAI CLIP)
 PRIMARY_CLIP_MODEL = os.getenv("FASHION_CLIP_MODEL", "patrickjohncyh/fashion-clip")
 FALLBACK_CLIP_MODEL = "openai/clip-vit-base-patch32"
 
-# Taxonomia principal do catálogo e prompts zero-shot (em inglês para máximo acerto no Fashion-CLIP)
+# 4 Caixas Estruturadas do Manequim Visual
 CATEGORIES: tuple[str, ...] = ("superior", "inferior", "calcado", "acessorio")
 
 CATEGORY_LABELS_PT: dict[str, str] = {
@@ -55,11 +67,12 @@ ZERO_SHOT_CATEGORY_PROMPTS: dict[str, list[str]] = {
         "fashion footwear pair of shoes",
     ],
     "acessorio": [
-        "a studio photo of sunglasses, eyeglasses, bag, backpack, belt, cap, hat or fashion accessory",
-        "fashion accessory eyewear bag belt cap",
+        "a studio photo of sunglasses, wristwatch, handbag, backpack, belt, cap, wallet or fashion accessory",
+        "fashion accessory eyewear watch bag belt cap",
     ],
 }
 
+# 6 Estilos base
 STYLES: tuple[str, ...] = (
     "basico_casual",
     "smart_casual",
@@ -87,7 +100,73 @@ ZERO_SHOT_STYLE_PROMPTS: dict[str, str] = {
     "alfaiataria_social": "tailored elegant formal blazer dressy chic fashion",
 }
 
-# Dimensão padrão de miniaturas locais e tamanho do pacote leve para cloud (< 1,5 MB no Git)
+# 5 Ocasiões Zero-Shot do Consultor de Estilo V2
+OCCASIONS: tuple[str, ...] = (
+    "casual_dia",
+    "trabalho_esporte_fino",
+    "esportivo_academia",
+    "noite_urbano",
+    "verao_resort",
+)
+
+OCCASION_LABELS_PT: dict[str, str] = {
+    "casual_dia": "Casual / Dia a Dia",
+    "trabalho_esporte_fino": "Trabalho / Esporte Fino",
+    "esportivo_academia": "Esportivo / Academia",
+    "noite_urbano": "Noite / Urbano",
+    "verao_resort": "Verão / Resort",
+}
+
+ZERO_SHOT_OCCASION_PROMPTS: dict[str, str] = {
+    "casual_dia": "everyday relaxed casual daytime outfit jeans t-shirt sneakers comfortable style",
+    "trabalho_esporte_fino": "office business smart casual tailored shirt blazer chino trousers formal leather shoes watch",
+    "esportivo_academia": "athletic gym workout running sportswear activewear track pants sports shoes cap",
+    "noite_urbano": "stylish evening night out urban chic dark monochrome jacket boots sleek sunglasses clutch",
+    "verao_resort": "summer beach resort vacation lightweight linen floral printed shorts sandals sunglasses tote bag",
+}
+
+# Tradução leve de termos PT -> EN para Busca Multimodal Composta no Fashion-CLIP
+PT_TO_EN_FASHION_GLOSSARY: dict[str, str] = {
+    "social": "formal tailored business",
+    "esporte fino": "smart casual tailored",
+    "trabalho": "office business smart casual",
+    "casual": "casual everyday relaxed",
+    "esportivo": "sporty athletic running",
+    "academia": "gym activewear athletic",
+    "streetwear": "urban streetwear edgy modern",
+    "urbano": "urban contemporary sleek",
+    "noite": "evening night out chic",
+    "verao": "summer lightweight resort",
+    "verão": "summer lightweight resort",
+    "praia": "beach resort tropical",
+    "minimalista": "minimalist clean monochrome",
+    "estampado": "printed floral colorful pattern",
+    "escuro": "dark black charcoal navy",
+    "escuros": "dark black charcoal navy",
+    "claro": "light white beige pastel",
+    "claros": "light white beige pastel",
+    "neutro": "neutral black white beige gray",
+    "neutros": "neutral black white beige gray",
+    "preto": "black",
+    "preta": "black",
+    "branco": "white",
+    "branca": "white",
+    "azul marinho": "navy blue",
+    "azul": "blue",
+    "bege": "beige cream neutral",
+    "marrom": "brown tan leather",
+    "verde": "green olive",
+    "vermelho": "red burgundy",
+    "cinza": "gray charcoal",
+    "couro": "leather",
+    "linho": "linen",
+    "jeans": "denim jeans",
+    "alfaiataria": "tailored formal",
+}
+
+# Parâmetros de miniaturas e pacote cloud (< 1,8 MB no Git)
 THUMB_SIZE: tuple[int, int] = (224, 224)
-DEMO_CLOUD_MAX_ITEMS = 800
+DEMO_CLOUD_MAX_ITEMS = 1000
+DEMO_CLOUD_SCRAPED_ITEMS = 800
+DEMO_CLOUD_HF_ITEMS = 200
 RANDOM_STATE = 42

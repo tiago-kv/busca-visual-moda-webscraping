@@ -4,12 +4,14 @@ venv/
 .env
 .env.*
 
-# Dados brutos e miniaturas baixadas localmente (reproduziveis via src/scrape_catalog.py)
+# Dados brutos, miniaturas e Parquet Hugging Face baixados localmente
 data/raw/*
 !data/raw/.gitkeep
 data/raw/thumbs/
+data/raw/hf_fashion/
 
-# Indices vetoriais FAISS completos e modelos binarios pesados (reconstruiveis via src/embeddings.py)
+# Catalogo completo local (~7k itens) e indices vetoriais FAISS (reconstruiveis localmente)
+data/processed/catalogo_completo.parquet
 data/processed/index/
 *.faiss
 *.index
