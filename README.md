@@ -1,3 +1,14 @@
+---
+title: Consultor de Estilo Visual
+emoji: 🧥
+colorFrom: slate
+colorTo: green
+sdk: streamlit
+python_version: "3.11"
+app_file: src/app.py
+pinned: false
+---
+
 # 🧥 Consultor de Estilo Visual — Vitrine 100% HD & Personal Stylist Multimodal (V4)
 
 Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** com **Vitrine 100% HD (`10.361` peças = 18 marcas brasileiras editoriais + 4 shards Hugging Face `900×1200 px`, 90 subcategorias)**, **5 opções diversas por caixa (MMR multi-atributo) + paginação "Ver outras opções"**, **Visual Quality Gate + Auto-Trim Editorial**, **Fashion-CLIP (`ViT-B/32`)**, **Scorer Neural Siamês Polyvore (`72 KB`)**, **Máscara de Cor YCbCr**, **Recorte Arrastável**, **Trava Multi-Peça** e **Card Visual PNG HD**.
