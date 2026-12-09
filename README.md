@@ -1,7 +1,7 @@
 ---
 title: Consultor de Estilo Visual
 emoji: 🧥
-colorFrom: slate
+colorFrom: gray
 colorTo: green
 sdk: streamlit
 python_version: "3.11"
