@@ -19,13 +19,13 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from src.color_mask import extract_garment_color_palette, isolate_garment_on_white
+from src.color_mask import compute_center_skin_ratio, extract_garment_color_palette, isolate_garment_on_white
 from src.compatibility_model import PolyvoreCompatibilityScorer
 from src.config import CATEGORIES, OCCASIONS, PROJECT_ROOT
 from src.embeddings import HSVColorDescriptor, translate_pt_fashion_query
 from src.expand_catalog import map_hf_row_to_taxonomy
 from src.image_quality import assess_image_quality, auto_trim_editorial
-from src.lookbook_card import crop_image_margins, render_mannequin_card_png
+from src.lookbook_card import crop_image_margins, crop_lower_body_focus, render_mannequin_card_png
 from src.recommender import FashionVisualRecommender, color_harmony_score
 from src.scrape_catalog import clean_html_bs4, infer_category_and_subcategory
 
@@ -289,6 +289,33 @@ def test_diversity_mmr_5_options_pagination_and_accessory_hygiene() -> None:
         exclude_item_ids={s["item_id"] for s in shoes_1},
     )
     assert look_2["alternativas_por_categoria"]["calcado"][0]["item_id"] == "sh6"
+
+
+def test_v42_studio_gray_color_mask_skin_ratio_and_lower_body_crop() -> None:
+    """Valida filtro de fundo cinza-claro de estúdio, detector de close-up em Acessório e recorte Parte Inferior."""
+    # 1. Peça preta pequena em fundo cinza-claro de estúdio (S<22, V>210) deve ser detectada como 'preto'
+    studio_img = Image.new("RGB", (120, 120), (226, 228, 230))
+    for x in range(44, 76):
+        for y in range(44, 76):
+            studio_img.putpixel((x, y), (20, 22, 25))
+    cor, _, _ = extract_garment_color_palette(studio_img)
+    assert cor == "preto"
+
+    # 2. Close-up de rosto/pele central -> skin_ratio > 0.38; packshot escuro -> skin_ratio < 0.05
+    face_img = Image.new("RGB", (120, 120), (218, 168, 138))
+    assert compute_center_skin_ratio(face_img) > 0.38
+    assert compute_center_skin_ratio(studio_img) < 0.05
+
+    # 3. Recorte inteligente de Parte Inferior em foto vertical (h/w > 1.35 -> 42% a 98% da altura)
+    tall = Image.new("RGB", (400, 800), (200, 200, 200))
+    cropped_inf = crop_lower_body_focus(tall, min_aspect=1.35)
+    assert cropped_inf.size == (400, int(round(800 * 0.98)) - int(round(800 * 0.42)))
+    square = Image.new("RGB", (400, 400), (200, 200, 200))
+    assert crop_lower_body_focus(square, min_aspect=1.35).size == (400, 400)
+
+    # 4. Nenhuma referência residual a 'V3' nos títulos de UI em src/app.py
+    app_src = (PROJECT_ROOT / "src" / "app.py").read_text(encoding="utf-8")
+    assert "Visual V3" not in app_src and "Offline V3" not in app_src and "Arquitetura V3" not in app_src
 
 
 def test_streamlit_app_headless_import() -> None:

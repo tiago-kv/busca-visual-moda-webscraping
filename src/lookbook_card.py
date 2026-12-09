@@ -155,6 +155,36 @@ def get_streamlit_image_source(row: dict[str, Any], project_root: Path = PROJECT
     return make_placeholder_image(str(row.get("titulo") or "Peça"))
 
 
+def crop_lower_body_focus(img: Image.Image, min_aspect: float = 1.35) -> Image.Image:
+    """Recorta metade inferior (42% a 98% da altura) em fotos verticais de corpo inteiro (calça/saia)."""
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    if w <= 0 or (h / float(w)) <= min_aspect:
+        return rgb
+    y0 = int(round(h * 0.42))
+    y1 = min(h, max(y0 + 32, int(round(h * 0.98))))
+    return rgb.crop((0, y0, w, y1))
+
+
+def get_mannequin_slot_image(
+    row: dict[str, Any],
+    slot_key: str,
+    project_root: Path = PROJECT_ROOT,
+    allow_network: bool = True,
+) -> Image.Image | str:
+    """Retorna imagem otimizada para cada caixa do manequim (foca metade inferior em corpo inteiro BR)."""
+    if slot_key == "inferior" and str(row.get("fonte_dados") or "") == "webscraping_br":
+        orig_w = float(row.get("orig_width") or 0)
+        orig_h = float(row.get("orig_height") or 0)
+        is_tall_meta = orig_w > 0 and (orig_h / orig_w) > 1.35
+        im = load_item_pil(row, project_root=project_root, allow_network=allow_network, prefer_hd_url=is_tall_meta)
+        w, h = im.size
+        if w > 0 and (h / float(w)) > 1.35:
+            return crop_lower_body_focus(im, min_aspect=1.35)
+        return im
+    return get_streamlit_image_source(row, project_root=project_root)
+
+
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     candidates = (
         [

@@ -1,7 +1,7 @@
-"""Consultor de Estilo Visual V3 — Manequim em 4 Caixas, Scorer Neural Polyvore, Crop Arrastável e Trava Multi-Peça.
+"""Consultor de Estilo Visual V4.1 HD — Manequim em 4 Caixas, Scorer Neural Polyvore, Crop Arrastável e Trava Multi-Peça.
 
-Aplicação interativa em Streamlit pronta para execução local (7.026 peças) e deploy gratuito
-no Streamlit Community Cloud / Hugging Face Spaces (1.000 peças balanceadas < 1,8 MB):
+Aplicação interativa em Streamlit pronta para execução local (10.361 peças 100% HD) e deploy gratuito
+no Streamlit Community Cloud / Hugging Face Spaces (1.000 peças 100% HD nas 18 marcas BR, < 1,8 MB):
 - Upload de 1 ou 2 peças próprias (jpg/png/webp) ou exemplos em 1 clique;
 - Recorte interativo arrastável com o mouse (`streamlit-cropper`) ou sliders de margem +
   toggle opcional "Isolar peça (remover fundo)" com máscara de fundo/pele YCbCr;
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import random
 import sys
 from typing import Any
 
@@ -55,6 +56,7 @@ from src.config import (  # noqa: E402
 from src.embeddings import FashionCLIPEmbedder  # noqa: E402
 from src.lookbook_card import (  # noqa: E402
     crop_image_margins,
+    get_mannequin_slot_image,
     get_streamlit_image_source,
     load_item_pil,
     render_mannequin_card_png,
@@ -62,7 +64,7 @@ from src.lookbook_card import (  # noqa: E402
 from src.recommender import FashionVisualRecommender, build_look_explanation  # noqa: E402
 
 st.set_page_config(
-    page_title="Consultor de Estilo Visual V3 | Personal Stylist IA",
+    page_title="Consultor de Estilo Visual V4.1 HD | Personal Stylist IA",
     page_icon="🧥",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -207,7 +209,7 @@ def _render_slot_card(
                 )
             with h_r:
                 keep_lock = st.checkbox("Manter travada", value=True, key=f"keep_lock_{slot_key}")
-            img_src = get_streamlit_image_source(pinned_meta, PROJECT_ROOT)
+            img_src = get_mannequin_slot_image(pinned_meta, slot_key, PROJECT_ROOT)
             cor_txt = str(pinned_meta.get("cor_dominante") or "-").replace("_", " ").title()
             if wide_layout:
                 c_img, c_info = st.columns([1.0, 2.2], vertical_alignment="center")
@@ -231,20 +233,50 @@ def _render_slot_card(
             return {}, False
 
         opt_labels = [f"{i}" for i in range(1, len(alternatives) + 1)]
-        hdr_l, hdr_m, hdr_r = st.columns([1.25, 1.55, 0.75], vertical_alignment="center")
-        with hdr_l:
-            st.markdown(f"**{slot_title}**")
-        with hdr_m:
-            chosen_lbl = st.radio(
-                f"Trocar {slot_title}",
-                options=opt_labels,
-                format_func=lambda x: f"Op. {x}",
-                horizontal=True,
-                label_visibility="collapsed",
-                key=f"mannequin_opt_{slot_key}",
-            )
-        with hdr_r:
-            want_lock = st.checkbox("🔒 Travar", value=False, key=f"lock_req_{slot_key}")
+        opt_key = f"mannequin_opt_{slot_key}"
+        if opt_key not in st.session_state or st.session_state[opt_key] not in opt_labels:
+            st.session_state[opt_key] = opt_labels[0]
+
+        if wide_layout:
+            hdr_l, hdr_m, hdr_r = st.columns([1.25, 1.55, 0.75], vertical_alignment="center")
+            with hdr_l:
+                st.markdown(f"**{slot_title}**")
+            with hdr_m:
+                chosen_lbl = st.radio(
+                    f"Trocar {slot_title}",
+                    options=opt_labels,
+                    format_func=lambda x: f"Op. {x}",
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key=opt_key,
+                )
+            with hdr_r:
+                want_lock = st.checkbox("🔒 Travar", value=False, key=f"lock_req_{slot_key}")
+        else:
+            # Caixas estreitas (Calçado / Acessório): seletor compacto de 1 linha + 🔒 compacto
+            top_l, top_r = st.columns([2.2, 0.75], vertical_alignment="center")
+            with top_l:
+                st.markdown(f"**{slot_title}**")
+            with top_r:
+                want_lock = st.checkbox("🔒", value=False, key=f"lock_req_{slot_key}", help="Travar esta peça")
+
+            if hasattr(st, "segmented_control"):
+                picked = st.segmented_control(
+                    f"Opções {slot_title}",
+                    options=opt_labels,
+                    selection_mode="single",
+                    label_visibility="collapsed",
+                    key=opt_key,
+                )
+                chosen_lbl = picked if picked in opt_labels else opt_labels[0]
+            else:
+                chosen_lbl = st.radio(
+                    f"Trocar {slot_title}",
+                    options=opt_labels,
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key=opt_key,
+                )
 
         chosen_idx = opt_labels.index(chosen_lbl)
         item = alternatives[chosen_idx]
@@ -252,7 +284,7 @@ def _render_slot_card(
         harmony_lbl = str(item.get("harmony_label") or "Neutra Versátil")
         compat_pct = float(item.get("compatibility_score", 0.0)) * 100.0
         pv_pct = float(item.get("polyvore_neural_score", 0.0)) * 100.0
-        img_src = get_streamlit_image_source(item, PROJECT_ROOT)
+        img_src = get_mannequin_slot_image(item, slot_key, PROJECT_ROOT)
         cor_txt = str(item.get("cor_dominante") or "-").replace("_", " ").title()
         st_txt = STYLE_LABELS_PT.get(str(item.get("estilo") or ""), str(item.get("estilo") or "-"))
 
@@ -263,7 +295,7 @@ def _render_slot_card(
             with c_info:
                 st.markdown(
                     f"<span class='slot-badge-rec'>Harmonia: {harmony_lbl}</span> "
-                    f"&nbsp; <span style='font-size:0.84rem;color:#4B5563;'>Look: <b>{compat_pct:.0f}%</b> | Polyvore IA: <b>{pv_pct:.0f}%</b></span>",
+                    f"&nbsp; <span style='font-size:0.84rem;color:#CBD5E1;'>Look: <b>{compat_pct:.0f}%</b> | Polyvore IA: <b>{pv_pct:.0f}%</b></span>",
                     unsafe_allow_html=True,
                 )
                 st.markdown(f"#### {item['titulo']}")
@@ -274,7 +306,7 @@ def _render_slot_card(
         else:
             st.markdown(
                 f"<span class='slot-badge-rec'>{harmony_lbl}</span> "
-                f"<span style='font-size:0.80rem;color:#4B5563;'>• {compat_pct:.0f}%</span>",
+                f"<span style='font-size:0.80rem;color:#CBD5E1;'>• {compat_pct:.0f}%</span>",
                 unsafe_allow_html=True,
             )
             st.image(img_src, use_container_width=True)
@@ -288,10 +320,10 @@ def main() -> None:
     st.markdown(
         """
         <div class="hero-box">
-            <h1>🧥 Consultor de Estilo Visual V3 — Personal Stylist Multimodal</h1>
+            <h1>🧥 Consultor de Estilo Visual V4.1 HD — Personal Stylist Multimodal</h1>
             <p>Envie 1 ou 2 peças, use o <b>recorte arrastável</b> ou remoção de fundo, escolha a ocasião e monte o
-            <b>Manequim em 4 Caixas</b> guiado por <b>Fashion-CLIP + Scorer Neural Polyvore + Negative Prompting</b>,
-            com trava de peças para re-harmonizar o restante e download do Card PNG.</p>
+            <b>Manequim em 4 Caixas 100% HD</b> guiado por <b>Fashion-CLIP + Scorer Neural Polyvore + Negative Prompting</b>,
+            com 5 opções diversas por caixa, trava multi-peça e download do Card PNG.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -365,17 +397,17 @@ def main() -> None:
         )
 
         st.divider()
-        st.markdown("**Arquitetura V3**")
+        st.markdown("**Arquitetura V4.1 HD**")
         st.caption(
             "• Encoder: `patrickjohncyh/fashion-clip`\n"
             "• Compatibilidade: MLP Siamês (Polyvore Outfits)\n"
-            "• Cor: Máscara de Fundo + Pele YCbCr\n"
-            "• Ocasião: Prompt Ensemble + Negative Prompt\n"
-            "• MMR Multi-Acervo + Trava Multi-Peça"
+            "• Vitrine: Quality Gate `≥360px` + Auto-Trim HD\n"
+            "• Cor: Máscara Estúdio + Pele YCbCr\n"
+            "• MMR Multi-Atributo + Trava Multi-Peça"
         )
 
     tab_stylist, tab_eval = st.tabs(
-        ["👗 Consultor de Estilo (Manequim 4 Caixas)", "📊 Benchmark Offline V3 & Polyvore"]
+        ["👗 Consultor de Estilo (Manequim 4 Caixas)", "📊 Benchmark Offline V4.1 & Polyvore"]
     )
 
     with tab_stylist:
@@ -450,7 +482,7 @@ def main() -> None:
                 if remove_bg:
                     query_img = isolate_garment_on_white(query_img)
 
-            st.image(query_img, caption="Imagem analisada (Fashion-CLIP + Máscara YCbCr)", use_container_width=True)
+            st.image(query_img, caption="Imagem analisada (Fashion-CLIP + Máscara YCbCr)", width=240)
 
             # Upload opcional de 2ª peça já existente do usuário ("Já tenho camiseta + tênis!")
             with st.expander("➕ Já tem uma 2ª peça? Envie para combinar juntas", expanded=False):
@@ -539,10 +571,9 @@ def main() -> None:
                 st.caption(f"🔎 Vetor composto (α={alpha_img:.2f}): `{translated_prompt}`")
 
         with col_mannequin:
-            hdr_m1, hdr_m2, hdr_m3 = st.columns([1.85, 1.05, 0.90], vertical_alignment="center")
-            with hdr_m1:
-                st.subheader("2. Manequim Visual Estruturado (4 Caixas)")
-            with hdr_m2:
+            st.subheader("2. Manequim Visual Estruturado (4 Caixas)")
+            btn_c1, btn_c2, btn_c3 = st.columns([1.25, 1.25, 0.85], vertical_alignment="center")
+            with btn_c1:
                 if st.button(
                     f"🔄 Ver outras opções (Lote {st.session_state['option_batch_num']})",
                     use_container_width=True,
@@ -555,8 +586,25 @@ def main() -> None:
                     }
                     st.session_state["seen_option_ids"] = set(st.session_state["seen_option_ids"]) | current_ids
                     st.session_state["option_batch_num"] += 1
+                    for sk in CATEGORIES:
+                        st.session_state[f"mannequin_opt_{sk}"] = "1"
                     st.rerun()
-            with hdr_m3:
+            with btn_c2:
+                if st.button(
+                    "🎲 Novo Look Completo",
+                    use_container_width=True,
+                    help="Alterna automaticamente as opções escolhidas nas caixas destravadas mantendo as travadas intactas.",
+                ):
+                    for sk, slot_alts in look_res["alternativas_por_categoria"].items():
+                        if sk in st.session_state["locked_catalog_slots"] or sk == q_cat or sk == second_piece_slot:
+                            continue
+                        if len(slot_alts) > 1:
+                            opt_k = f"mannequin_opt_{sk}"
+                            cur_v = str(st.session_state.get(opt_k, "1"))
+                            choices = [str(i) for i in range(1, len(slot_alts) + 1) if str(i) != cur_v]
+                            st.session_state[opt_k] = random.choice(choices) if choices else "1"
+                    st.rerun()
+            with btn_c3:
                 if st.session_state["locked_catalog_slots"]:
                     if st.button("🔓 Destravar", use_container_width=True):
                         st.session_state["locked_catalog_slots"] = {}
@@ -725,7 +773,7 @@ def main() -> None:
                             st.caption(f"{s_it.get('loja', 'Acervo')} • Afinidade: **{s_it['similarity_score']*100:.1f}%**")
 
     with tab_eval:
-        st.subheader("📊 Benchmark Offline V3 (7.026 peças + Polyvore Neural Scorer)")
+        st.subheader("📊 Benchmark Offline V4.1 HD (10.361 peças + Polyvore Neural Scorer)")
         if POLYVORE_META_JSON.exists():
             pv = json.loads(POLYVORE_META_JSON.read_text(encoding="utf-8"))
             st.markdown("**1. Compatibilidade Supervisionada — Polyvore Outfits (Split Oficial de Teste)**")
@@ -733,7 +781,7 @@ def main() -> None:
             fb = pv.get("teste_fill_in_the_blank_4_opcoes", {})
             p1, p2, p3, p4 = st.columns(4)
             p1.metric(
-                "AUC-ROC Polyvore V3",
+                "AUC-ROC Polyvore",
                 f"{pw.get('neural_polyvore_v3', {}).get('auc_roc', 0)*100:.1f}%",
                 f"+{pw.get('ganho_auc_pp', 0):.1f} p.p. vs Cosseno",
             )
@@ -751,21 +799,23 @@ def main() -> None:
 
         if EVAL_METRICS_JSON.exists():
             metrics = json.loads(EVAL_METRICS_JSON.read_text(encoding="utf-8"))
+            proto = metrics.get("protocolo", {})
             ret_df = pd.DataFrame(metrics.get("retrieval_benchmark", []))
             if not ret_df.empty:
-                st.markdown("**2. Retrieval sob Augmentations de Foto de Celular (7.026 peças)**")
+                st.markdown(
+                    f"**2. Retrieval sob Augmentations de Foto de Celular ({proto.get('n_itens_catalogo', len(df)):,} peças HD)**"
+                )
                 st.dataframe(ret_df, use_container_width=True, hide_index=True)
 
             c_a, c_b, c_c, c_d = st.columns(4)
             zs_acc = metrics.get("zero_shot_categoria", {}).get("acuracia_geral", 0.0)
             crop_m = metrics.get("impacto_recorte_inferior", {})
-            comp_m = metrics.get("busca_composta_foto_texto", {})
             mq_m = metrics.get("manequim_4_caixas_qualidade", {})
 
             c_a.metric("Zero-Shot Multi-Crop", f"{zs_acc*100:.1f}%")
             c_b.metric("Recorte em 'Inferior'", f"{crop_m.get('acuracia_com_recorte_focado_pct', 0):.1f}%", f"+{crop_m.get('ganho_pp', 0):.1f} p.p.")
-            c_c.metric("Diversidade Multi-Acervo", f"{mq_m.get('diversidade_multi_acervo_pct', 0):.1f}%", "MMR BR + HF")
-            c_d.metric("Coerência Ocasião V3", f"{mq_m.get('coerencia_ocasiao_media', 0)*100:.1f}%", "Ensemble + Neg Prompt")
+            c_c.metric("Diversidade Multi-Marca", f"{mq_m.get('diversidade_multi_acervo_pct', 0):.1f}%", f"{mq_m.get('media_subcategorias_distintas_nas_5_opcoes', 0):.2f}/5 subcats")
+            c_d.metric("Coerência Ocasião V4.1", f"{mq_m.get('coerencia_ocasiao_media', 0)*100:.1f}%", "Ensemble + Neg Prompt")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from PIL import Image
 
+from src.color_mask import compute_center_skin_ratio
 from src.compatibility_model import PolyvoreCompatibilityScorer
 from src.config import (
     CATALOG_CLOUD_PARQUET,
@@ -35,6 +37,7 @@ from src.config import (
     FULL_ITEM_IDS_NPY,
     OCCASION_LABELS_PT,
     POLYVORE_SCORER_NPZ,
+    PROJECT_ROOT,
     STYLE_LABELS_PT,
 )
 
@@ -301,6 +304,8 @@ class FashionVisualRecommender:
         self._occs_arr = self.df["ocasiao_base"].astype(str).to_numpy()
         self._genders_arr = self.df["genero_alvo"].astype(str).to_numpy()
         self._elig_arr = self.df["display_eligible"].astype(bool).to_numpy()
+        self._thumbs_arr = self.df["thumb_relpath"].astype(str).to_numpy() if "thumb_relpath" in self.df.columns else np.full(len(self.df), "")
+        self._acc_skin_cache: dict[int, float] = {}
         self._clean_acc_arr = ~self.df["titulo"].astype(str).str.lower().str.contains(
             r"\b(?:camisetas?|blusas?|camisas?|vestidos?|calcas?|calças?|shorts?|bermudas?|saias?|jaquetas?|casacos?|moletom|"
             r"cordinha|estojo|limpa\s*lente|palmilha|cadarco|cadarço|meias?|socks|shoelace|case\s+para)\b",
@@ -333,6 +338,22 @@ class FashionVisualRecommender:
     def get_item_embedding(self, item_id: str) -> np.ndarray | None:
         pos = self._id_to_pos.get(str(item_id))
         return self.clip_embs[pos] if pos is not None else None
+
+    def _get_accessory_skin_ratio(self, global_i: int) -> float:
+        """Retorna fração de pele central (YCbCr) da miniatura local em cache O(1) para priorizar packshots."""
+        if global_i in self._acc_skin_cache:
+            return self._acc_skin_cache[global_i]
+        rel = str(self._thumbs_arr[global_i] or "").strip()
+        ratio = 0.0
+        if rel:
+            tp = PROJECT_ROOT / rel
+            if tp.exists():
+                try:
+                    ratio = compute_center_skin_ratio(Image.open(tp))
+                except Exception:
+                    ratio = 0.0
+        self._acc_skin_cache[global_i] = ratio
+        return ratio
 
     @classmethod
     def load_from_disk(
@@ -641,6 +662,13 @@ class FashionVisualRecommender:
                 cross_domain_bonus = 0.035 if (picked_sources_in_look and cand_src not in picked_sources_in_look) else 0.0
                 new_store_bonus = 0.015 if (picked_stores_in_look and cand_store not in picked_stores_in_look) else 0.0
 
+                # Higiene visual em Acessório: rebaixa close-ups de rosto/torso (skin_ratio > 0.38), priorizando packshots
+                acc_skin_pen = 0.0
+                if cat == "acessorio":
+                    sk_ratio = self._get_accessory_skin_ratio(gi)
+                    if sk_ratio > 0.38:
+                        acc_skin_pen = 0.35
+
                 if nn_probs is not None:
                     pv_s = float(nn_probs[i_pos])
                     rel = (
@@ -651,6 +679,7 @@ class FashionVisualRecommender:
                         + 0.12 * st_score
                         + cross_domain_bonus
                         + new_store_bonus
+                        - acc_skin_pen
                     )
                 else:
                     pv_s = float(clip_norm[gi])
@@ -661,9 +690,10 @@ class FashionVisualRecommender:
                         + 0.22 * h_score
                         + cross_domain_bonus
                         + new_store_bonus
+                        - acc_skin_pen
                     )
 
-                rel_scores[i_pos] = min(1.0, rel)
+                rel_scores[i_pos] = max(0.0, min(1.0, rel))
                 harmony_labels.append(h_lbl)
                 harmony_vals.append(h_score)
                 style_vals.append(st_score)

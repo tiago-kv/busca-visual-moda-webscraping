@@ -81,9 +81,18 @@ def compute_garment_foreground_mask(
     thr = bg_threshold if bg_std < 35.0 else bg_threshold * 0.78
     fg_mask = dist_bg > thr
 
-    if bg_is_light:
-        near_white = (arr[:, :, 0] > 236) & (arr[:, :, 1] > 236) & (arr[:, :, 2] > 236)
-        fg_mask &= ~near_white
+    # Filtro explícito de fundo branco/cinza-claro de estúdio (R,G,B > 230 ou S < 22 & V > 210)
+    hsv_arr = np.asarray(rgb.convert("HSV"), dtype=np.float32)
+    near_white = (arr[:, :, 0] > 230.0) & (arr[:, :, 1] > 230.0) & (arr[:, :, 2] > 230.0)
+    low_sat_bright = (hsv_arr[:, :, 1] < 22.0) & (hsv_arr[:, :, 2] > 210.0)
+    studio_bg = near_white | low_sat_bright
+    fg_no_studio = fg_mask & (~studio_bg)
+    if fg_no_studio.sum() >= 30:
+        fg_mask = fg_no_studio
+    elif bg_is_light:
+        fg_no_white = fg_mask & (~near_white)
+        if fg_no_white.sum() >= 25:
+            fg_mask = fg_no_white
 
     # Dá prioridade à região central (80%) se houver pixels suficientes
     central = np.zeros((h, w), dtype=bool)
@@ -109,6 +118,29 @@ def compute_garment_foreground_mask(
         fg_mask = central.copy()
 
     return arr, fg_mask
+
+
+def compute_center_skin_ratio(img: Image.Image, size: tuple[int, int] = (96, 96)) -> float:
+    """Calcula a fração de pixels de pele (YCbCr) na região central (60%) — detecta close-up de rosto/torso."""
+    rgb = img.convert("RGB").resize(size, Image.Resampling.BILINEAR)
+    arr = np.asarray(rgb, dtype=np.float32)
+    h, w, _ = arr.shape
+    crop = arr[int(h * 0.20) : int(h * 0.80), int(w * 0.20) : int(w * 0.80)]
+    r_c, g_c, b_c = crop[:, :, 0], crop[:, :, 1], crop[:, :, 2]
+
+    # Ignora pixels de fundo branco/cinza-claro de estúdio ao calcular a proporção de pele sobre o sujeito
+    hsv_crop = np.asarray(rgb.convert("HSV"), dtype=np.float32)[
+        int(h * 0.20) : int(h * 0.80), int(w * 0.20) : int(w * 0.80)
+    ]
+    studio_bg = ((r_c > 230.0) & (g_c > 230.0) & (b_c > 230.0)) | (
+        (hsv_crop[:, :, 1] < 22.0) & (hsv_crop[:, :, 2] > 210.0)
+    )
+
+    y_ch = 0.299 * r_c + 0.587 * g_c + 0.114 * b_c
+    cb_ch = 128.0 - 0.168736 * r_c - 0.331264 * g_c + 0.5 * b_c
+    cr_ch = 128.0 + 0.5 * r_c - 0.418688 * g_c - 0.081312 * b_c
+    skin_mask = (y_ch > 65.0) & (cb_ch >= 77.0) & (cb_ch <= 127.0) & (cr_ch >= 133.0) & (cr_ch <= 173.0) & (~studio_bg)
+    return float(np.mean(skin_mask))
 
 
 def extract_garment_color_palette(img: Image.Image) -> tuple[str, str, list[str]]:
@@ -191,7 +223,13 @@ def isolate_garment_on_white(img: Image.Image) -> Image.Image:
 def refresh_catalog_colors() -> dict[str, Any]:
     """Recalcula cor_dominante, hex_dominante e paleta_hex com máscara de fundo/pele nos parquets."""
     import pandas as pd
-    from src.config import CATALOG_CLOUD_PARQUET, CATALOG_FULL_PARQUET, CATALOG_PARQUET, PROJECT_ROOT
+    from src.config import (
+        CATALOG_BR_HD_PARQUET,
+        CATALOG_CLOUD_PARQUET,
+        CATALOG_FULL_PARQUET,
+        CATALOG_PARQUET,
+        PROJECT_ROOT,
+    )
 
     updated_map: dict[str, tuple[str, str, str]] = {}
     changed_count = 0
@@ -222,7 +260,7 @@ def refresh_catalog_colors() -> dict[str, Any]:
         white_after = int((df_full["cor_dominante"] == "branco").sum())
         df_full.to_parquet(CATALOG_FULL_PARQUET, index=False, compression="snappy")
 
-    for pq_path in (CATALOG_PARQUET, CATALOG_CLOUD_PARQUET):
+    for pq_path in (CATALOG_PARQUET, CATALOG_BR_HD_PARQUET, CATALOG_CLOUD_PARQUET):
         if pq_path.exists() and updated_map:
             sub_df = pd.read_parquet(pq_path)
             sub_df["cor_dominante"] = [updated_map.get(str(i), (c, h, p))[0] for i, c, h, p in zip(sub_df["item_id"], sub_df["cor_dominante"], sub_df["hex_dominante"], sub_df["paleta_hex"])]
