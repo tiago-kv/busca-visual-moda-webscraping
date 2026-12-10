@@ -1,74 +1,133 @@
----
-title: Consultor de Estilo Visual
-emoji: 🧥
-colorFrom: gray
-colorTo: green
-sdk: streamlit
-python_version: "3.11"
-app_file: src/app.py
-pinned: false
----
+# Consultor de Estilo Visual — Busca por Foto e Montagem de Looks
 
-# 🧥 Consultor de Estilo Visual — Vitrine 100% HD & Personal Stylist Multimodal (V4)
+[![CI](https://github.com/tiago-kv/busca-visual-moda-webscraping/actions/workflows/ci.yml/badge.svg)](https://github.com/tiago-kv/busca-visual-moda-webscraping/actions/workflows/ci.yml)
+[![Demo no Hugging Face](https://img.shields.io/badge/Demo-Hugging%20Face%20Spaces-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/spaces/LossAndFound/visual_style_consultant)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![Stack](https://img.shields.io/badge/Stack-Fashion--CLIP%20%7C%20FAISS%20%7C%20Streamlit-1d4ed8)
 
-Motor multimodal de **Consultoria de Estilo & Montagem de Looks em 4 Caixas** com **Vitrine 100% HD (`10.361` peças = 18 marcas brasileiras editoriais + 4 shards Hugging Face `900×1200 px`, 90 subcategorias)**, **5 opções diversas por caixa (MMR multi-atributo) + paginação "Ver outras opções"**, **Visual Quality Gate + Auto-Trim Editorial**, **Fashion-CLIP (`ViT-B/32`)**, **Scorer Neural Siamês Polyvore (`72 KB`)**, **Máscara de Cor YCbCr**, **Recorte Arrastável**, **Trava Multi-Peça** e **Card Visual PNG HD**.
+**Teste a aplicação:** https://huggingface.co/spaces/LossAndFound/visual_style_consultant
 
----
+Você envia a foto de uma peça de roupa e o sistema identifica a categoria, extrai a paleta de cores e monta um look completo em quatro partes (superior, inferior, calçado e acessório) com peças de um catálogo real. Cada parte oferece cinco alternativas diferentes entre si, e qualquer peça pode ser travada enquanto as outras são trocadas.
 
-## 🎯 Principais Diferenciais (V4)
+Por baixo, o projeto combina web scraping de vitrines brasileiras, embeddings do Fashion-CLIP indexados no FAISS e um modelo de compatibilidade treinado no Polyvore Outfits.
 
-- **Vitrine 100% HD (`display_eligible = True` — zero fotos `60×80` borradas na tela):**
-  - **5.017 peças reais HD** coletadas eticamente (com auditoria `robots.txt`) em **18 marcas brasileiras editoriais**: *Hering, Reserva, FARM Rio, Olympikus, Insider, Zerezes, Minimal Club, Yuool, Osklen, Aramis, Dudalina, Le Lis, John John, Track&Field, Democrata, Santa Lolla, Constance e Chilli Beans*;
-  - **5.344 peças HD (`900×1200 px`)** dos shards `0..3` de `benitomartin/fashion-product-images-small-900x1200` (reforçando *Acessório*, *Calçado* e *Inferior* → **`10.361` peças 100% HD** em **90 subcategorias distintas**);
-  - **Visual Quality Gate + Auto-Trim Editorial (`src/image_quality.py`):** valida resolução nativa `≥ 360 px` e nitidez (Laplaciano) e remove bordas brancas excessivas para cada peça preencher o Manequim com padrão de revista editorial;
-  - **Cloud 100% HD (`1,60 MB` no Git):** `1.000` peças balanceadas nas **18 marcas brasileiras** carregadas em HD direto de CDNs HTTPS (zero base64 borrado `96×96`).
-- **Scorer Neural Siamês treinado no Polyvore Outfits (`src/compatibility_model.py`):**
-  - Treinado nos splits oficiais disjuntos do **Polyvore Outfits** (`xthan/polyvore-dataset`) com *Type-Aware Hard Negatives*: **`+10,4 p.p.` em ROC-AUC** (`69,0%` vs `58,6%`) e **`+8,3 p.p.` em Fill-in-the-Blank** (`48,7%` vs `40,4%`) sobre o cosseno Fashion-CLIP — apenas **`72,2 KB`** em `float16` (NumPy `< 0,5 ms`).
-- **Manequim Visual Estruturado em 4 Caixas (`src/app.py`):**
-  1. `1. PARTE SUPERIOR` (Topo — largura total)
-  2. `2. PARTE INFERIOR` (Meio — largura total)
-  3. `3. CALÇADO` (Base esquerda) | `4. ACESSÓRIO` (Base direita)
-  - Envio de **1 ou 2 peças próprias**, **recorte arrastável (`streamlit-cropper`)** + **Isolar peça**, **🔒 Travar** qualquer caixa para **Re-harmonizar**, **5 opções diversas (`Op. 1`–`Op. 5`)** com seletor de variedade + botão **"🔄 Ver outras opções"**, busca **Foto + Texto**, explicação **"Por que este look funciona?"** e download do **Card PNG HD**.
+![Exemplos de looks montados pelo sistema](reports/figures/07_lookbook_complete_o_look.png)
 
 ---
 
-## 📊 Resultados do Benchmark Offline V4.1 (`10.361` peças 100% HD + Polyvore)
+## Como funciona
 
-| Avaliação | Comparação / Protocolo | Resultado V4.1 HD |
+```mermaid
+flowchart LR
+    A["Foto enviada<br/>(recorte opcional)"] --> B["Fashion-CLIP<br/>embedding 512-d"]
+    A --> C["Paleta de cores<br/>(máscara de pele e fundo)"]
+    B --> D["Categoria zero-shot<br/>superior / inferior / calçado / acessório"]
+    T["Texto opcional<br/>ex.: 'mais social'"] --> E
+    B --> E["Vetor de consulta<br/>imagem + texto"]
+    E --> F["FAISS<br/>catálogo de 10.361 peças"]
+    F --> G["Ranqueamento<br/>ocasião + compatibilidade Polyvore<br/>+ harmonia de cores + MMR"]
+    C --> G
+    D --> G
+    G --> H["Look em 4 partes<br/>+ explicação + card PNG"]
+```
+
+1. **Catálogo.** 5.017 peças coletadas de 18 marcas brasileiras (Hering, Reserva, FARM Rio, Osklen, Aramis, Dudalina, Chilli Beans, entre outras), respeitando `robots.txt`, com *rate limiting* e registro de metadados da coleta. Somam-se 5.344 peças em 900×1200 px do dataset aberto `benitomartin/fashion-product-images-small-900x1200`. Só entram na vitrine fotos com pelo menos 360 px no menor lado e nitidez mínima (variância do Laplaciano).
+2. **Embeddings.** `patrickjohncyh/fashion-clip` gera vetores L2-normalizados das imagens, indexados em `IndexFlatIP`. A busca aceita foto e texto juntos: o vetor de consulta é uma média ponderada dos dois embeddings, renormalizada.
+3. **Cor.** Antes de extrair a paleta, uma máscara em YCbCr remove pele e fundo de estúdio, para que uma calça preta fotografada em fundo branco não seja classificada como branca.
+4. **Compatibilidade.** Um scorer siamês pequeno (72 KB em float16), treinado nos splits oficiais do Polyvore Outfits com negativos difíceis por tipo de peça, estima se duas peças combinam. O ranking final também considera ocasião (prompts zero-shot), harmonia cromática e diversidade (MMR penalizando repetição de subcategoria, cor e marca).
+
+## Resultados
+
+Avaliação offline em `notebooks/02_model.ipynb`, com fotos do catálogo alteradas por recorte, rotação e brilho para simular foto de celular.
+
+| Avaliação | Protocolo | Resultado |
 |---|---|---|
-| **Retrieval sob Foto de Celular** (`n = 200`, `10.361` HD) | **Fashion-CLIP** vs Híbrido (YCbCr) vs HSV (`Recall@1`) | **`95,0%`** vs `86,0%` vs `23,5%` |
-| **Retrieval Top-5 & Precisão** (`n = 200`) | **Fashion-CLIP** (`Recall@5` / `MRR@5` / `Cat Prec@5`) | **`98,5%` / `0,967` / `95,4%`** |
-| **Polyvore Pairwise Compatibility** (`7.028` pares teste) | **Scorer Neural (`72 KB`)** vs Cosseno CLIP (`AUC-ROC` / `AP`) | **`69,0%` / `69,3%`** vs `58,6%` / `58,8%` (**`+10,4 p.p.`**) |
-| **Polyvore Fill-in-the-Blank** (`1.000` outfits, 4 opções) | **Scorer Neural** vs Cosseno CLIP (aleatório `25%`) | **`48,7%`** vs `40,4%` (**`+8,3 p.p.`**) |
-| **Zero-Shot Multi-Crop (4×4)** | Acurácia geral / `Calçado` / `Superior` / `Acessório` | **`90,5%`** / **`98,0%`** / **`96,0%`** / **`92,0%`** |
-| **Impacto do Recorte Focado (`inferior`)** (`n = 80`) | Acurácia zero-shot: Sem Recorte → Com Recorte | `65,0%` → **`87,5%` (+22,5 p.p.)** |
-| **Variedade nas 5 Opções por Caixa** (`n = 150` looks) | Subcategorias / Cores / Marcas distintas (de 5) | **`4,74` / `4,50` / `3,86`** (`97,3%` multi-marca; `93,3%` BR+HF) |
+| Recuperação da peça (n = 200) | Recall@1: Fashion-CLIP vs híbrido vs histograma HSV | **95,0%** vs 86,0% vs 23,5% |
+| Recuperação Top-5 (n = 200) | Fashion-CLIP: Recall@5 / MRR@5 / precisão de categoria | 98,5% / 0,967 / 95,4% |
+| Compatibilidade Polyvore (7.028 pares de teste) | ROC-AUC: scorer treinado vs cosseno CLIP | **69,0%** vs 58,6% |
+| Fill-in-the-Blank Polyvore (1.000 questões, 4 opções) | Acurácia: scorer treinado vs cosseno CLIP (aleatório = 25%) | **48,7%** vs 40,4% |
+| Categoria zero-shot | Acurácia geral / calçado / superior / acessório | 90,5% / 98,0% / 96,0% / 92,0% |
+| Recorte em fotos de corpo inteiro (inferior, n = 80) | Acurácia zero-shot sem → com recorte | 65,0% → 87,5% |
+| Variedade das 5 opções por parte (n = 150 looks) | Subcategorias / cores / marcas distintas | 4,74 / 4,50 / 3,86 |
 
-### Evidências Visuais (`reports/figures/`)
-- `04_eval_retrieval_hsv_vs_clip.png` — Retrieval HD (`94,0%` Recall@1) + Matriz Zero-Shot 4×4
-- `05_eval_recorte_foto_texto_ocasioes.png` — Recorte Focado (`+22,5 p.p.`), Foto+Texto e 5 Ocasiões HD
-- `06_eval_analise_erros_visuais.png` — Acertos HD (CLIP vs HSV) e Diagnóstico de Erros Top-1
-- `07_lookbook_complete_o_look.png` — **Cards Oficiais 100% HD do Manequim em 4 Caixas (PNG)**
-- `08_eval_polyvore_neural_compatibility.png` — Benchmark Polyvore Outfits (AUC-ROC, AP e FITB)
+O histograma HSV praticamente não funciona quando a foto muda de enquadramento ou iluminação, enquanto o Fashion-CLIP se mantém estável. O ponto mais fraco é a parte inferior em fotos de corpo inteiro: sem recorte, o modelo tende a enxergar a peça de cima. Por isso a interface oferece recorte arrastável.
+
+![Recuperação: HSV vs Fashion-CLIP e matriz zero-shot](reports/figures/04_eval_retrieval_hsv_vs_clip.png)
+
+![Efeito do recorte, busca foto + texto e ocasiões](reports/figures/05_eval_recorte_foto_texto_ocasioes.png)
+
+![Compatibilidade no Polyvore Outfits](reports/figures/08_eval_polyvore_neural_compatibility.png)
+
+<details>
+<summary>Análise exploratória do catálogo</summary>
+
+![Mosaico do catálogo coletado](reports/figures/03_eda_mosaico_catalogo_real.png)
+
+![Distribuição por loja e categoria](reports/figures/01_eda_distribuicao_lojas_categorias.png)
+
+![Análise de erros visuais](reports/figures/06_eval_analise_erros_visuais.png)
+
+</details>
 
 ---
 
-## 🚀 Como Executar Localmente
+## Estrutura do repositório
+
+```text
+busca-visual-moda-webscraping/
+├── .github/workflows/ci.yml      # pytest em Python 3.11 a cada push/PR
+├── data/
+│   ├── raw/                      # miniaturas e downloads (fora do Git)
+│   └── processed/                # pacote leve versionado (~1,6 MB) para a demo
+├── notebooks/
+│   ├── 01_eda.ipynb              # análise exploratória do catálogo
+│   └── 02_model.ipynb            # benchmark de recuperação, zero-shot e looks
+├── reports/figures/              # gráficos usados neste README
+├── src/
+│   ├── scrape_catalog.py         # coleta das vitrines (robots.txt, retry, rate limit)
+│   ├── expand_catalog.py         # incorporação do dataset aberto em alta resolução
+│   ├── image_quality.py          # filtro de resolução/nitidez e corte de bordas
+│   ├── color_mask.py             # máscara de pele e fundo para a paleta
+│   ├── embeddings.py             # Fashion-CLIP, FAISS e busca foto + texto
+│   ├── compatibility_model.py    # scorer siamês treinado no Polyvore
+│   ├── recommender.py            # montagem do look e diversidade (MMR)
+│   ├── lookbook_card.py          # exportação do card PNG
+│   ├── evaluate.py               # métricas offline
+│   └── app.py                    # interface Streamlit
+├── tests/test_pipeline.py        # testes com imagens e catálogo sintéticos
+├── DECISOES.md                   # decisões técnicas e próximos passos
+├── LICENSE
+├── pytest.ini
+└── requirements.txt
+```
+
+O índice FAISS completo, as miniaturas e os catálogos intermediários ficam fora do Git. A versão publicada usa um subconjunto balanceado de 1.000 peças com embeddings em float16; rodando localmente com o catálogo reconstruído, o app usa as 10.361 peças.
+
+## Executar localmente
 
 ```powershell
-python -m venv .venv
+git clone https://github.com/tiago-kv/busca-visual-moda-webscraping.git
+cd busca-visual-moda-webscraping
+py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# Rodar o Consultor de Estilo Visual V4 HD (funciona imediato no Cloud 1k HD ou local 6.3k HD)
-streamlit run src/app.py
+streamlit run src/app.py      # sobe com o pacote leve de data/processed/
+python -m pytest -v
+```
 
-# (Opcional) Reconstruir catálogo HD completo (18 marcas BR + HF 900x1200), indexar e avaliar
+Para reconstruir o catálogo completo, os índices e as métricas:
+
+```powershell
 python -m src.scrape_catalog --expand-hd --force
 python -m src.expand_catalog --force
 python -m src.embeddings
 python -m src.evaluate
-pytest -v
 ```
 
-> **Deploy gratuito (Streamlit Community Cloud / Hugging Face Spaces):** aponte o entrypoint para `src/app.py`. Todos os arquivos versionados em `data/processed/` somam apenas **`1,60 MB` (`1.636 KB`) < `1,8 MB`** com **fotos 100% HD** nas 18 marcas brasileiras.
+## Fontes de dados
+
+- Vitrines públicas de 18 marcas brasileiras de moda, coletadas com User-Agent identificado e respeitando `robots.txt`. As imagens não são redistribuídas; o app as carrega pelas URLs originais.
+- [`benitomartin/fashion-product-images-small-900x1200`](https://huggingface.co/datasets/benitomartin/fashion-product-images-small-900x1200) (Hugging Face).
+- [Polyvore Outfits](https://github.com/xthan/polyvore-dataset), usado apenas para treinar e avaliar o modelo de compatibilidade.
+- Modelo [`patrickjohncyh/fashion-clip`](https://huggingface.co/patrickjohncyh/fashion-clip).

@@ -44,3 +44,8 @@ htmlcov/
 .DS_Store
 Thumbs.db
 *.log
+
+# Notas internas de planejamento (mantidas fora do Git)
+PLANO_EXECUCAO.md
+RELATORIO_ENTREGA.md
+notas_internas/

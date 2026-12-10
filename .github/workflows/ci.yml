@@ -26,4 +26,4 @@ jobs:
           pip install requests beautifulsoup4 lxml truststore pandas numpy pyarrow Pillow scikit-learn streamlit pytest
 
       - name: Executar suíte pytest (catálogo/imagens sintéticas, preço justo, Complete o Look e app)
-        run: pytest -v
+        run: python -m pytest -v
